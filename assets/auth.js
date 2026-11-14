@@ -74,11 +74,21 @@ function saveStoredEmail(email) {
 
     if (!form || !emailInput || !statusEl || !button) return;
 
-const initialToken = getTokenFromUrl();
+const token = getTokenFromUrl();
 
-if (!initialToken) {
-  statusEl.textContent =
-    "Missing token in URL. Try scanning the QR from the Ascend screen again.";
+if (!token) {
+  // No token means no terminal to link to. Say so and post nothing.
+  const msg =
+    "This link has no login token, so there's no screen to link to. Scan the QR on the Ascend screen again.";
+  statusEl.textContent = msg;
+  statusEl.style.color = "#f56565";
+  console.error("Ascend auth: " + msg);
+  button.disabled = true;
+  emailInput.disabled = true;
+  form.addEventListener("submit", function (evt) {
+    evt.preventDefault();
+  });
+  return;
 }
 
 // Pre-fill email if we have one, and offer a one-click "log in as" button.
@@ -129,7 +139,6 @@ if (rememberedEmail) {
       evt.preventDefault();
 
       const email = emailInput.value.trim().toLowerCase();
-      const token = getTokenFromUrl() || initialToken || "test";
 
       if (!email) {
         statusEl.textContent = "Please enter your Nordson email.";

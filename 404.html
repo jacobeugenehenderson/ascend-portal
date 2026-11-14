@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Not found – Ascend</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <!-- Self-contained on purpose: this page is served at any depth, so it links no stylesheet. -->
+    <style>
+      :root {
+        --bg: #050814;
+        --surface: #0d1224;
+        --accent: #4fd1c5;
+        --text: #f7fafc;
+        --muted: #a0aec0;
+        --border: rgba(255, 255, 255, 0.08);
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+      main {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 2rem 2.25rem;
+        max-width: 420px;
+        width: 100%;
+      }
+      .logo {
+        width: 40px; height: 40px; border-radius: 50%;
+        border: 1px solid var(--accent); color: var(--accent);
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 600; margin-bottom: 1.25rem;
+      }
+      .code { color: var(--muted); font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; margin: 0; }
+      h1 { font-size: 1.35rem; font-weight: 600; margin: 0.35rem 0 0.75rem; }
+      p { color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin: 0 0 1.5rem; }
+      a { color: var(--accent); text-decoration: none; font-weight: 500; }
+      a:hover { text-decoration: underline; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="logo">A</div>
+      <p class="code">404</p>
+      <h1>There's nothing at this address.</h1>
+      <p>The page may have moved, or the link may be wrong.</p>
+      <a href="/">← Back to Ascend</a>
+    </main>
+  </body>
+</html>

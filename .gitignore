@@ -1,3 +1,7 @@
 # macOS junk
 .DS_Store
 ._*
+# Build output (build-dist.mjs); never committed
+dist/
+# Local tool caches (wrangler/miniflare preview); never committed
+node_modules/

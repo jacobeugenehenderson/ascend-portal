@@ -10,18 +10,17 @@
 
   // Auth + routing knobs (single source of truth)
   const AUTH_ENDPOINT = "https://api.jacobhenderson.studio/auth";
-  // Auth page URL (phone scans QR to reach this)
-  const AUTH_PAGE_URL = "https://ascend.jacobhenderson.studio/auth.html";
+  // Phone page the QR points at. Relative, no leading slash: the portal is also
+  // served under jacobhenderson.studio/ascend/, so it resolves against this page.
+  const AUTH_PAGE_URL = "auth.html";
 
-  // Static QR token - matches what's encoded in qr-auth.png
-  // All terminals share this token; email is the identity key
-  const STATIC_QR_TOKEN = "verify-account";
+  // Each logged-out page makes its own login token (one per terminal, per load).
+  // It is replaced after this long, or when the page reloads.
+  const LOGIN_TOKEN_LIFETIME_MS = 10 * 60 * 1000; // 10 minutes
 
-  // Current handshake token for polling (uses static token to match QR)
-  let currentHandshakeToken = STATIC_QR_TOKEN;
-
-  // For backward compatibility
-  const HANDSHAKE_TOKEN = STATIC_QR_TOKEN;
+  // At or below this width the logged-out page offers "Log in on this phone"
+  // instead of a QR. Matches the 767px phone breakpoint in ascend.css.
+  const PHONE_LOGIN_QUERY = "(max-width: 767px)";
 
   // App destinations – always point to the live GitHub Pages workspace
   const ARTSTART_URL =
@@ -477,10 +476,28 @@
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }
 
+  // Returns null when the session is usable, otherwise the reason it isn't
+  // (shown to the person on the login screen).
+  function sessionProblem(session) {
+    if (!session) return "No saved login.";
+    if (!session.userEmail) return "Your saved login had no email. Please log in again.";
+    if (typeof session.expiresAt !== "number" || !isFinite(session.expiresAt)) {
+      return "Your saved login had no expiry time (it was made before logins expired). Please log in again.";
+    }
+    if (nowTs() >= session.expiresAt) {
+      return "Your session expired. Logins last " + sessionDurationLabel() + ". Please log in again.";
+    }
+    return null;
+  }
+
+  function sessionDurationLabel() {
+    const m = SESSION_DEFAULT_DURATION_MINUTES;
+    if (m % 60 === 0) return (m / 60) + (m === 60 ? " hour" : " hours");
+    return m + " minutes";
+  }
+
   function isSessionValid(session) {
-    if (!session) return false;
-    if (!session.userEmail) return false;
-    return true;
+    return sessionProblem(session) === null;
   }
 
   function setAppState(state) {
@@ -523,7 +540,7 @@
 
   function applyLoggedOutUI() {
     setAppState("logged-out");
-    renderSessionStatus("Waiting for login via QR…");
+    renderSessionStatus("");
     // NOTE: Do NOT clear hopper lanes on logout.
     // Keep the last-rendered rows in place so the dashboard doesn't "wipe" visually.
   }
@@ -558,29 +575,214 @@
     }
   }
 
-  async function startPollingForLogin() {
+  // ------------------------------------------------------------
+  // Login: one fresh token per logged-out page load (per terminal).
+  //   Desktop: draw AUTH_PAGE_URL?token=<it> as a QR, poll that token.
+  //   Phone:   "Log in on this phone" posts the handshake for its own token
+  //            from this page, then polls it here.
+  // Nothing is shared between terminals and nothing is reset on load.
+  // ------------------------------------------------------------
+  let loginToken = null;
+  let loginMode = null; // "qr" | "phone"
+  let loginTokenTimer = null;
+  let phoneSubmitPending = false;
+  let sessionExpiryTimer = null;
+
+  function newLoginToken() {
+    if (!window.crypto || typeof window.crypto.randomUUID !== "function") {
+      throw new Error(
+        "This browser can't make a login token (crypto.randomUUID is unavailable; it needs https or localhost)."
+      );
+    }
+    return window.crypto.randomUUID();
+  }
+
+  function isPhoneScreen() {
+    return window.matchMedia(PHONE_LOGIN_QUERY).matches;
+  }
+
+  function showLoginNotice(message, isError) {
+    const el = document.getElementById("ascend-login-notice");
+    if (!el) throw new Error("Ascend: #ascend-login-notice is missing from the page");
+    el.textContent = message;
+    el.hidden = false;
+    el.classList.toggle("is-error", !!isError);
+    if (isError) console.error("[Ascend] " + message);
+  }
+
+  function clearLoginNotice() {
+    const el = document.getElementById("ascend-login-notice");
+    if (!el) return;
+    el.textContent = "";
+    el.hidden = true;
+    el.classList.remove("is-error");
+  }
+
+  function stopLogin() {
     if (pollingTimer) {
       clearInterval(pollingTimer);
       pollingTimer = null;
     }
+    if (loginTokenTimer) {
+      clearTimeout(loginTokenTimer);
+      loginTokenTimer = null;
+    }
+    loginToken = null;
+    phoneSubmitPending = false;
+  }
 
-    const token = currentHandshakeToken;
-    console.log("[Ascend] Using handshake token:", token);
+  function restartLoginTokenClock() {
+    if (loginTokenTimer) clearTimeout(loginTokenTimer);
+    loginTokenTimer = setTimeout(function () {
+      console.log("[Ascend] Login token reached its lifetime; making a new one.");
+      startLogin();
+    }, LOGIN_TOKEN_LIFETIME_MS);
+  }
 
-    // Reset the token to pending so we only pick up FRESH logins
-    // AWAIT this before polling to avoid race condition
+  // Draws the QR for this token. Returns false (and says why on screen) if it can't.
+  function renderLoginQr(token) {
+    const host = document.getElementById("ascend-qr-placeholder");
+    if (!host) {
+      showLoginNotice("The login QR can't be drawn: #ascend-qr-placeholder is missing.", true);
+      return false;
+    }
+    host.innerHTML = "";
+    host.removeAttribute("data-login-url");
+    if (typeof window.QRCode !== "function") {
+      showLoginNotice(
+        "The login QR can't be drawn: assets/vendor/qrcode.min.js didn't load. Reload the page.",
+        true
+      );
+      return false;
+    }
+    const url = new URL(AUTH_PAGE_URL, window.location.href);
+    url.searchParams.set("token", token);
+    new window.QRCode(host, {
+      text: url.toString(),
+      width: 512,
+      height: 512,
+      colorDark: "#000000",
+      colorLight: "#ffffff",
+      correctLevel: window.QRCode.CorrectLevel.M,
+    });
+    host.setAttribute("data-login-url", url.toString());
+    // The library sets a title of the raw text on the host; keep the URL out of hover text.
+    host.removeAttribute("title");
+    return true;
+  }
+
+  function resetPhoneLoginForm() {
+    const btn = document.getElementById("ascend-phone-login-submit");
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Log in on this phone";
+    }
+  }
+
+  // Begin (or restart) the logged-out login flow with a fresh token.
+  function startLogin() {
+    stopLogin();
+
+    let token;
     try {
-      await fetch(AUTH_ENDPOINT + "?action=reset", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: token, action: "reset" })
-      });
-      console.log("[Ascend] Token reset to pending");
+      token = newLoginToken();
     } catch (e) {
-      console.warn("[Ascend] Failed to reset token:", e);
+      showLoginNotice(e.message, true);
+      return;
+    }
+    loginToken = token;
+    loginMode = isPhoneScreen() ? "phone" : "qr";
+    document.documentElement.setAttribute("data-ascend-login-mode", loginMode);
+    console.log("[Ascend] Login token for this page (" + loginMode + "):", token);
+
+    if (loginMode === "qr") {
+      if (!renderLoginQr(token)) return; // error is on screen; don't poll a QR nobody can see
+      renderSessionStatus("Waiting for login via QR…");
+      startPollingForLogin(token);
+    } else {
+      resetPhoneLoginForm();
+      renderSessionStatus("Enter your work email to log in on this phone.");
+    }
+    restartLoginTokenClock();
+  }
+
+  async function submitPhoneLogin(evt) {
+    evt.preventDefault();
+    const input = document.getElementById("ascend-phone-login-email");
+    const btn = document.getElementById("ascend-phone-login-submit");
+    if (!input || !btn) {
+      showLoginNotice("Phone login form is incomplete on this page.", true);
+      return;
+    }
+    if (phoneSubmitPending) return;
+
+    const token = loginToken;
+    if (loginMode !== "phone" || !token) {
+      showLoginNotice("This page has no phone login token. Reload and try again.", true);
+      return;
+    }
+    const email = input.value.trim().toLowerCase();
+    if (!email) {
+      showLoginNotice("Enter your work email.", true);
+      return;
     }
 
+    phoneSubmitPending = true;
+    btn.disabled = true;
+    btn.textContent = "Logging in…";
+    clearLoginNotice();
+    renderSessionStatus("Linking this phone…");
+
+    let failure = null;
+    try {
+      const resp = await fetch(AUTH_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: token, email: email }),
+      });
+      let data = null;
+      try {
+        data = await resp.json();
+      } catch (_) {
+        data = null;
+      }
+      if (data && (data.error === "unauthorized_user" || data.status === "denied")) {
+        failure = "That email doesn't have access to Ascend.";
+      } else if (!resp.ok || !data || data.ok === false) {
+        failure =
+          data && data.error
+            ? "Login failed: " + data.error
+            : "Login failed (HTTP " + resp.status + ").";
+      }
+    } catch (err) {
+      failure = "Login failed: " + (err && err.message ? err.message : String(err));
+    }
+
+    if (failure) {
+      // Don't reuse a token that may now hold a denied/failed row.
+      startLogin();
+      showLoginNotice(failure, true);
+      return;
+    }
+
+    // Posted. Poll our own token from here; give it a full lifetime from now.
+    restartLoginTokenClock();
+    startPollingForLogin(token);
+  }
+
+  function startPollingForLogin(token) {
+    if (pollingTimer) {
+      clearInterval(pollingTimer);
+      pollingTimer = null;
+    }
+    if (!token) throw new Error("Ascend: startPollingForLogin needs a token");
+
+    const waitingMessage =
+      loginMode === "phone" ? "Confirming your login…" : "Waiting for login via QR…";
+
     async function checkOnce() {
+      // A newer token replaced this one; this loop is stale.
+      if (token !== loginToken) return;
       try {
         const pollUrl =
           AUTH_ENDPOINT +
@@ -588,8 +790,6 @@
           encodeURIComponent(token) +
           "&_ts=" +
           String(Date.now());
-
-        console.log("[Ascend] Polling auth at URL:", pollUrl);
 
         const resp = await fetch(pollUrl, { method: "GET", cache: "no-store" });
 
@@ -604,12 +804,13 @@
         }
 
         const data = await resp.json();
-        console.log("[Ascend] Poll response:", data);
 
         if (!data || typeof data !== "object") {
           console.warn("Ascend: unexpected handshake payload", data);
           return;
         }
+
+        if (token !== loginToken) return;
 
         // --- Normalize legacy / alternate shapes ---
 
@@ -630,37 +831,43 @@
 
         // Pending / initialized → keep waiting
         if (data.status === "pending" || data.status === "initialized") {
-          renderSessionStatus("Waiting for login via QR…");
+          renderSessionStatus(waitingMessage);
           return;
         }
 
         // Explicitly denied
         if (data.status === "denied") {
           console.warn("Ascend: phone login denied");
-          renderSessionStatus("Phone login denied. Try again.");
+          startLogin();
+          showLoginNotice("That login was denied. Try again.", true);
           return;
         }
 
-        // Completed
+        // Completed — only for the token this page asked about.
         if (data.status === "complete" && userEmail) {
+          if (data.token !== token) {
+            console.error(
+              "[Ascend] Auth answered for a different token; ignoring.",
+              { asked: token, answered: data.token }
+            );
+            return;
+          }
+
+          const createdAt = nowTs();
           const session = {
             userEmail: userEmail,
             userNameFirst: userNameFirst,
             userNameFull: userNameFull,
             keepLoggedIn: true,
-            createdAt: nowTs(),
-            expiresAt: null,
+            createdAt: createdAt,
+            expiresAt: createdAt + SESSION_DEFAULT_DURATION_MINUTES * 60 * 1000,
           };
 
+          stopLogin();
+          clearLoginNotice();
           saveSession(session);
           applyLoggedInUI(session);
-
-          if (pollingTimer) {
-            console.log("Stopping polling loop (login complete).");
-            clearInterval(pollingTimer);
-            pollingTimer = null;
-          }
-
+          scheduleSessionExpiry(session);
           return;
         }
 
@@ -679,19 +886,76 @@
     pollingTimer = setInterval(checkOnce, POLLING_INTERVAL_MS);
   }
 
+  // ------------------------------------------------------------
+  // Session expiry (SESSION_DEFAULT_DURATION_MINUTES)
+  // ------------------------------------------------------------
+  function scheduleSessionExpiry(session) {
+    if (sessionExpiryTimer) clearTimeout(sessionExpiryTimer);
+    const ms = Math.max(0, session.expiresAt - nowTs());
+    sessionExpiryTimer = setTimeout(checkSessionStillValid, ms);
+  }
+
+  // Ends the session and returns to login, saying why.
+  function endSession(reason) {
+    if (sessionExpiryTimer) {
+      clearTimeout(sessionExpiryTimer);
+      sessionExpiryTimer = null;
+    }
+    saveSession(null);
+    applyLoggedOutUI();
+    updateUserChip(null);
+    startLogin();
+    if (reason) showLoginNotice(reason, false);
+  }
+
+  function checkSessionStillValid() {
+    if (document.documentElement.getAttribute(STATE_ATTR) !== "logged-in") return;
+    const problem = sessionProblem(loadSession());
+    if (problem) endSession(problem);
+  }
+
+  function initSessionWatch() {
+    // Timers can be late after sleep; re-check whenever the page comes back.
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") checkSessionStillValid();
+    });
+  }
+
+  function initPhoneLogin() {
+    const form = document.getElementById("ascend-phone-login");
+    if (form) form.addEventListener("submit", submitPhoneLogin);
+
+    // Crossing the phone breakpoint while logged out switches QR ↔ phone login
+    // (with a new token). Not mid-handshake.
+    const mq = window.matchMedia(PHONE_LOGIN_QUERY);
+    const onChange = function () {
+      if (document.documentElement.getAttribute(STATE_ATTR) !== "logged-out") return;
+      if (phoneSubmitPending) return;
+      const want = mq.matches ? "phone" : "qr";
+      if (want !== loginMode) startLogin();
+    };
+    if (mq.addEventListener) mq.addEventListener("change", onChange);
+    else mq.addListener(onChange);
+  }
+
     function initLogoutButton() {
       const btn = document.getElementById("ascend-logout-btn");
       if (!btn) return;
       btn.addEventListener("click", () => {
-        // Clear local session only (shared token means we don't reset backend)
+        if (sessionExpiryTimer) {
+          clearTimeout(sessionExpiryTimer);
+          sessionExpiryTimer = null;
+        }
+        // Clear the local session (this terminal only)
         saveSession(null);
 
         // Put the UI back into logged-out mode
         applyLoggedOutUI();
         updateUserChip(null);
+        clearLoginNotice();
 
-        // Start listening for a new QR login
-        startPollingForLogin();
+        // New token, new QR
+        startLogin();
       });
     }
 
@@ -2202,20 +2466,25 @@ function openCodeDeskFromTemplate_(tpl, parentAscendJobKey) {
 
   function bootstrap() {
     initLogoutButton();
+    initPhoneLogin();
+    initSessionWatch();
     initPrimaryButtons();
     initTrashModal();
     // Calendar trigger handled by calendar.js
-    // Static QR from CSS background (qr-auth.png) - no dynamic generation needed
 
     const existing = loadSession();
-    if (isSessionValid(existing)) {
+    const problem = existing ? sessionProblem(existing) : null;
+    if (existing && !problem) {
       applyLoggedInUI(existing);
+      scheduleSessionExpiry(existing);
+    } else if (existing) {
+      // A saved session that can't be used (expired, or made before expiry
+      // existed): back to login, saying why.
+      endSession(problem);
     } else {
-      // No valid session yet: stay logged out, show QR, and begin polling
-      // for the phone-side handshake.
-      saveSession(null);
+      // Nobody logged in: fresh token, QR (or phone login), and poll it.
       applyLoggedOutUI();
-      startPollingForLogin();
+      startLogin();
     }
   }
 

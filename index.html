@@ -19,7 +19,7 @@
         }
       })();
     </script>
-    <link rel="stylesheet" href="assets/ascend.css?v=28" />
+    <link rel="stylesheet" href="assets/ascend.css?v=29" />
     <link rel="stylesheet" href="assets/calendar.css?v=19" />
   </head>
   <body>
@@ -58,23 +58,51 @@
           >
             <div class="ascend-panel-inner">
               <p class="ascend-login-heading">Step 1</p>
-              <h2 class="ascend-login-title">
+              <h2 class="ascend-login-title ascend-login-title--qr">
                 Scan to link this terminal to your phone
+              </h2>
+              <h2 class="ascend-login-title ascend-login-title--phone">
+                Log in on this phone
               </h2>
 
               <div class="ascend-login-body">
+                <!-- Desktop: QR drawn per page load by ascend.js (fresh token each time) -->
                 <div class="ascend-qr-frame">
-                  <!-- Replace this placeholder with a real QR asset or JS-generated QR -->
-                  <div class="ascend-qr-placeholder" id="ascend-qr-placeholder">
-                    <!-- SVG / background image via CSS -->
-                  </div>
+                  <div
+                    class="ascend-qr-placeholder"
+                    id="ascend-qr-placeholder"
+                    role="img"
+                    aria-label="Login QR code for this terminal"
+                  ></div>
                 </div>
 
+                <!-- Phone-sized screens: log in on this device, no QR -->
+                <form class="ascend-phone-login" id="ascend-phone-login">
+                  <label class="ascend-phone-login-label" for="ascend-phone-login-email">
+                    Work email
+                  </label>
+                  <input
+                    class="ascend-phone-login-email"
+                    id="ascend-phone-login-email"
+                    type="email"
+                    required
+                    inputmode="email"
+                    autocomplete="email"
+                    placeholder="you@email.com"
+                  />
+                  <button
+                    class="ascend-phone-login-submit"
+                    id="ascend-phone-login-submit"
+                    type="submit"
+                  >
+                    Log in on this phone
+                  </button>
+                </form>
               </div>
 
-              <div class="ascend-session-status" id="ascend-session-status">
-                Waiting for login via QR…
-              </div>
+              <div class="ascend-login-notice" id="ascend-login-notice" role="alert" hidden></div>
+
+              <div class="ascend-session-status" id="ascend-session-status"></div>
             </div>
           </section>
 
@@ -314,7 +342,8 @@
       </div>
     </div>
 
-    <script src="assets/ascend.js?v=20"></script>
+    <script src="assets/vendor/qrcode.min.js"></script>
+    <script src="assets/ascend.js?v=21"></script>
     <script src="assets/calendar.js?v=21"></script>
   </body>
 </html>

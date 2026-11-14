@@ -1,0 +1,67 @@
+# ship.list — the ONLY files that reach dist/, and so the only files the live site serves.
+# Read by build-dist.mjs. Anything not matched here stays out.
+#
+# One entry per line:   <entry>   # <why it ships>   (the "why" is required; the build fails without it)
+#   path/to/file        exact file; must exist, or the build fails
+#   folder/*.ext        "*" within one folder only; must match at least one file
+#   folder/             every regular file under that folder
+#   ?<entry>            IN FLIGHT: may be absent; the build prints it as missing, out loud
+# Symlinks are refused anywhere, so nothing reaches through to the drive.
+# Dot-named files and folders never ship: globs and folder entries skip them (macOS ._* forks,
+# .DS_Store, .claude/), and an entry that names one is rejected.
+#
+# Evidence for each "why" is the line that loads it (file:line, at bc4349b).
+# Tollgate, 2026-11-13.
+
+# --- Site shell -------------------------------------------------------------------
+404.html                                     # Pages serves this for any missing path: a real 404 instead of index.html
+index.html                                   # portal home: login screen and the lanes
+auth.html                                    # phone login step; the login QR points here (ascend.js:14 AUTH_PAGE_URL)
+assets/ascend.css                            # shell styles; linked by every page (index.html:22, auth.html:10, app pages)
+assets/ascend-apps.css                       # app-page styles (artstart.html:10, job_intake.html:7, copydesk + library pages)
+assets/calendar.css                          # calendar styles (index.html:23)
+assets/ascend.js                             # portal logic (index.html:317, artstart.html:1957)
+assets/calendar.js                           # calendar (index.html:318)
+assets/auth.js                               # phone login logic (auth.html:108)
+assets/DVD_ROM.svg                           # favicon (index.html:10)
+# (assets/qr-auth.png is deliberately NOT listed: it encodes the old shared login token, which the
+#  auth service still accepts. Bucket F1, _challenges/2026-11-13-first-deploy.md. Tollgate, 2026-11-14.)
+assets/vendor/                               # vendored browser libraries: qrcode.min.js draws the login QR (index.html:345); required
+
+# --- ArtStart ---------------------------------------------------------------------
+artstart/job_intake.html                     # "New job" intake (ascend.js:28 ARTSTART_URL)
+artstart/assets/artstart.html                # existing-job view (ascend.js:30 ARTSTART_JOB_URL)
+artstart/assets/artstart.js                  # ArtStart logic (artstart.html:1958)
+
+# --- CopyDesk (frontend only; copydesk_API.js is the Apps Script backend) ----------
+copydesk/frontend/index.html                 # CopyDesk entry (ascend.js:32 COPYDESK_URL)
+copydesk/frontend/job.html                   # job view (ascend.js:34 COPYDESK_JOB_URL)
+copydesk/frontend/subjob.html                # translation subjob view (ascend.js:1690)
+copydesk/frontend/assets/css/copydesk.css    # job.html:12, subjob.html:12
+copydesk/frontend/assets/js/copydesk_api_client.js   # job.html:194, subjob.html:311
+copydesk/frontend/assets/js/copydesk_job_view.js     # job.html:195
+copydesk/frontend/assets/js/copydesk_subjob_view.js  # subjob.html:312
+
+# --- Codedesk (contents to be replaced from dev.nosync/codedesk in a later brief) ---
+codedesk/index.html                          # Codedesk entry (ascend.js:37 CODEDESK_URL)
+codedesk/qr_app-bootstrapper.js              # codedesk/index.html:443
+codedesk/qr_ui_toolkit.js                    # codedesk/index.html:444
+codedesk/qr_render_engine.js                 # codedesk/index.html:445
+codedesk/qr_state_engine.js                  # codedesk/index.html:446
+codedesk/qr_sync_pipeline.js                 # codedesk/index.html:447
+codedesk/qr_type_manifest.json               # fetched by qr_app-bootstrapper.js:125
+codedesk/qr_templates.json                   # fetched by qr_app-bootstrapper.js:139 and ascend.js:42 (portal Codedesk lane)
+codedesk/styles/theme.css                    # codedesk/index.html:47
+codedesk/vendor/qrcode.min.js                # vendored QR library; NOT loaded today (bootstrapper uses cdnjs), ships as a vendored lib per brief
+codedesk/assets/love.html                    # default QR target (qr_sync_pipeline.js:1483); redirects to love.png
+codedesk/assets/love.png                     # love.html:18,21
+
+# --- Library ----------------------------------------------------------------------
+library/index.html                           # Library page (ascend.js:87 FILEROOM_URL)
+library/library.css                          # library/index.html:23
+library/library.js                           # library/index.html:395
+library/library-manifest.json                # library.js:1065, artstart.js:3242. EXPOSES the Nordson folder tree (hazard 1): Jacob's call
+library/library-assets.json                  # library.js:1170, fetched only when the Library API fails (a fallback path); empty
+library/og-image.png                         # share-card image (library/index.html:12,19)
+library/thumbs/*.webp                        # grid thumbs (library.js:3659, artstart.js:3383); .png/.svg in that folder are never loaded
+library/thumbs-lg/*.webp                     # modal previews (library.js:3659, artstart.js:3413); .png/.svg never loaded

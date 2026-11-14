@@ -1,16 +1,15 @@
 # CodeDesk — the QR studio
 
 The generator behind the Ward's printed codes and the marketing site's contact code.
-Static, no build step. Live at **https://jacobeugenehenderson.github.io/ascend-portal/**.
+Live at **https://ascend.jacobhenderson.studio/** (Cloudflare Pages, project `ascend-portal`).
 
 ```
-./publish.sh          commit everything and force-push to origin/main → Pages
-./deploy-pages.sh     Cloudflare Pages variant (moves local asset symlinks aside first)
+./deploy-dist.sh      build dist/ from ship.list, then deploy ONLY dist/ to Cloudflare Pages
 ```
 
-⚠️ `deploy-pages.sh` hard-codes `REPO_DIR="/Volumes/Today/ascend-portal"` and the old
-`README.txt` told you to `cd` there. **This checkout is not that path.** Fix the path or
-run the script from the volume; do not assume it works from here.
+Only what `ship.list` names is published; `build-dist.mjs` refuses anything else. Deploys
+are Jacob's yes. `publish.sh` (force-push) and `deploy-pages.sh` (uploaded the drive's whole
+folder) were removed 2026-11-14 and archived in the Ascend site's `_archive/`.
 
 ---
 
