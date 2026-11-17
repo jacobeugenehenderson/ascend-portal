@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>ArtStart – New Job Intake</title>
+  <title>AdBuilder – New Job Intake</title>
   <link rel="stylesheet" href="../assets/ascend.css">
   <link rel="stylesheet" href="../assets/ascend-apps.css">
 </head>
@@ -12,7 +12,7 @@
 
       <header class="ascend-app-header">
         <div class="ascend-app-title-block">
-          <div class="ascend-app-title">ArtStart</div>
+          <div class="ascend-app-title">AdBuilder</div>
           <div class="ascend-app-subtitle">New job intake</div>
         </div>
         <div class="ascend-app-meta" id="ascend-app-meta">
@@ -75,7 +75,7 @@
 
         <div class="intake-submit-frame">
           <button type="submit" id="submit-btn" class="ascend-app-primary-btn">
-            Create job &amp; send ArtStart
+            Create job &amp; send AdBuilder invite
           </button>
         </div>
       </div>
@@ -460,7 +460,7 @@ const notesEl           = document.getElementById('notes');
       submitBtn.disabled = true;
       if (submitBtn) submitBtn.textContent = 'Working';
 
-      statusEl.textContent = 'Creating job and sending Art Start...';
+      statusEl.textContent = 'Creating job and sending the AdBuilder invite...';
       statusEl.className = 'status';
 
       try {
@@ -480,7 +480,7 @@ const notesEl           = document.getElementById('notes');
           throw new Error((data && data.error) || 'Unknown error from backend');
         }
 
-        statusEl.textContent = 'Job created and Art Start email triggered.';
+        statusEl.textContent = 'Job created and AdBuilder email triggered.';
         statusEl.className = 'status success';
 
         if (data.ascendJobId) {

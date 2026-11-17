@@ -449,7 +449,7 @@
         </main>
 
         <footer class="library-share-footer">
-          <span>Ascend Visualization Studio</span>
+          <span>Ascend</span>
         </footer>
       </div>
     `;

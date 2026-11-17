@@ -856,7 +856,7 @@
         <div class="ascend-calendar-month-cell ${isOutside ? "ascend-calendar-month-cell--outside" : ""} ${isToday ? "ascend-calendar-month-cell--today" : ""}">
           <div class="ascend-calendar-month-date">${isOutside ? "" : dayNum}</div>
           <div class="ascend-calendar-month-dots">
-            ${jobItems.map((item) => `<button class="ascend-calendar-month-dot ascend-calendar-month-dot--${item.type}" data-calendar-item="${escapeAttr(item.jobKey)}" data-tooltip-title="${escapeAttr(item.title)}" data-tooltip-type="${escapeAttr(item.type === 'artstart' ? 'ArtStart' : 'Copydesk')}" data-tooltip-meta="${escapeAttr(item.meta || '')}"></button>`).join("")}
+            ${jobItems.map((item) => `<button class="ascend-calendar-month-dot ascend-calendar-month-dot--${item.type}" data-calendar-item="${escapeAttr(item.jobKey)}" data-tooltip-title="${escapeAttr(item.title)}" data-tooltip-type="${escapeAttr(item.type === 'artstart' ? 'AdBuilder' : 'Copydesk')}" data-tooltip-meta="${escapeAttr(item.meta || '')}"></button>`).join("")}
           </div>
         </div>
       `;

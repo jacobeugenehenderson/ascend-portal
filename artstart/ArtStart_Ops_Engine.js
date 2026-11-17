@@ -2006,7 +2006,7 @@ function sendArtStartEmail(jobId) {
   };
 
   const htmlBody = template.evaluate().getContent();
-  const subject = '[ArtStart] ' + (jobTitle || campaignName || ascendJobId);
+  const subject = '[AdBuilder] ' + (jobTitle || campaignName || ascendJobId);
 
   // Determine primary recipient: whoever requested the job, fall back to Jacob
   const primaryRecipient = requesterEmail || OWNER_EMAIL;
@@ -2020,7 +2020,7 @@ function sendArtStartEmail(jobId) {
     cc: cc,
     subject: subject,
     htmlBody: htmlBody,
-    name: 'Ascend Visualization Studio',
+    name: 'Ascend',
     replyTo: SYSTEM_EMAIL
   });
 
@@ -2150,14 +2150,14 @@ function sendCollaboratorArtStartEmail_(recipientEmail, jobId, jobTitle) {
   };
 
   const htmlBody = template.evaluate().getContent();
-  const subject = '[ArtStart] ' + (effectiveJobTitle || campaignName || ascendJobId);
+  const subject = '[AdBuilder] ' + (effectiveJobTitle || campaignName || ascendJobId);
 
   MailApp.sendEmail({
     to: recipientEmail,
     cc: OWNER_EMAIL,
     subject: subject,
     htmlBody: htmlBody,
-    name: 'Ascend Visualization Studio',
+    name: 'Ascend',
     replyTo: SYSTEM_EMAIL
   });
 

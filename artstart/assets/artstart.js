@@ -953,7 +953,7 @@ function applyTranslatedFields_(f) {
     if (!rows.length) {
       var empty = document.createElement('div');
       empty.className = 'artstart-modal-note';
-      empty.textContent = 'No QR assets found in FileRoom for your account.';
+      empty.textContent = 'No QR assets found in FlatFile for your account.';
       list.appendChild(empty);
       return;
     }
@@ -3193,11 +3193,11 @@ try {
         var msg = 'We couldn’t load that job.';
         try {
           if (err && String(err.name || '').toLowerCase().indexOf('abort') !== -1) {
-            msg = 'Timed out contacting ArtStart API (network/auth/CORS).';
+            msg = 'Timed out contacting AdBuilder API (network/auth/CORS).';
           } else if (err && err._status) {
-            msg = 'ArtStart API error (' + err._status + ').';
+            msg = 'AdBuilder API error (' + err._status + ').';
           } else if (err && err.message) {
-            msg = 'ArtStart load error: ' + err.message;
+            msg = 'AdBuilder load error: ' + err.message;
           }
         } catch (_e3) {}
 
@@ -3660,8 +3660,8 @@ try {
     overlay.className = 'artstart-collab-dialog';
     overlay.innerHTML =
       '<div class="artstart-collab-panel">' +
-        '<h3>Resend ArtStart email?</h3>' +
-        '<p>Send the ArtStart email to <strong>' + escapeHtml_(handle) + '</strong>?</p>' +
+        '<h3>Resend AdBuilder email?</h3>' +
+        '<p>Send the AdBuilder email to <strong>' + escapeHtml_(handle) + '</strong>?</p>' +
         '<div class="artstart-collab-actions">' +
           '<button type="button" class="artstart-collab-cancel">Cancel</button>' +
           '<button type="button" class="artstart-collab-send">Send</button>' +

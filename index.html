@@ -2,7 +2,7 @@
 <html lang="en" data-ascend-state="logged-out">
   <head>
     <meta charset="utf-8" />
-    <title>Ascend Visualization Studio – Nordson ICS Portal</title>
+    <title>Ascend – Nordson ICS Portal</title>
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,shrink-to-fit=no"
@@ -29,7 +29,7 @@
           <div class="ascend-header-left">
             <div class="ascend-logo-circle">A</div>
             <div class="ascend-title-block">
-              <h1>Ascend Visualization Studio</h1>
+              <h1>Ascend</h1>
               <p>by jacobhenderson.studio for Nordson ICS</p>
             </div>
           </div>
@@ -123,12 +123,12 @@
             </div>
 
             <div class="ascend-row-list">
-              <!-- Content Pipeline Group: ArtStart + Copydesk -->
+              <!-- Content Pipeline Group: AdBuilder + Copydesk -->
               <div class="ascend-content-group">
-                <!-- Art Start -->
+                <!-- AdBuilder -->
                 <article class="ascend-row">
                   <div class="ascend-row-primary">
-                    <div class="ascend-row-label">Art Start</div>
+                    <div class="ascend-row-label">AdBuilder</div>
                     <div class="ascend-row-title">
                       New creative work
                     </div>
@@ -216,23 +216,19 @@
                 </div>
               </article>
 
-              <!-- FileRoom -->
+              <!-- FlatFile -->
               <article class="ascend-row">
                 <div class="ascend-row-primary">
-                  <div class="ascend-row-label">FileRoom</div>
+                  <div class="ascend-row-label">FlatFile</div>
                   <div class="ascend-row-title">
-                    Asset library
+                    Filed jobs and QR codes
                   </div>
                   <div class="ascend-row-description">
                   </div>
-                  <button
-                    class="ascend-row-action-btn"
-                    type="button"
-                    id="ascend-fileroom-open"
-                  >
-                    <span class="icon">⟶</span>
-                    Open
-                  </button>
+                  <!-- No "Open" until FlatFile has its own view (ruling 5,
+                       2026-11-16). The old button opened MediaRoom (FILEROOM_URL
+                       points at library/), which a FlatFile label would misname.
+                       ascend.js wires #ascend-fileroom-open only if it exists. -->
                 </div>
                 <div class="ascend-row-secondary">
                   <strong>Output</strong>
@@ -343,7 +339,7 @@
     </div>
 
     <script src="assets/vendor/qrcode.min.js"></script>
-    <script src="assets/ascend.js?v=21"></script>
-    <script src="assets/calendar.js?v=21"></script>
+    <script src="assets/ascend.js?v=22"></script>
+    <script src="assets/calendar.js?v=22"></script>
   </body>
 </html>

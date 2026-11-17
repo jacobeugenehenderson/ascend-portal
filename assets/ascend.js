@@ -1328,7 +1328,7 @@ function openCodeDeskFromTemplate_(tpl, parentAscendJobKey) {
       artstartBtn.addEventListener("click", () => {
         const target = buildUrlWithUser(ARTSTART_URL);
         if (!ARTSTART_URL) {
-          alert("[Art Start] Destination URL not configured yet.");
+          alert("[AdBuilder] Destination URL not configured yet.");
           return;
         }
         window.open(target, "_blank", "noopener");
@@ -1364,7 +1364,7 @@ function openCodeDeskFromTemplate_(tpl, parentAscendJobKey) {
         evt.preventDefault();
         evt.stopPropagation();
         if (!FILEROOM_URL || FILEROOM_URL.indexOf("http") !== 0) {
-          alert("[FileRoom] Destination URL not configured yet.");
+          alert("[FlatFile] Destination URL not configured yet.");
           return;
         }
         window.open(FILEROOM_URL, "_blank", "noopener");
