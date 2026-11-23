@@ -1742,86 +1742,6 @@ if (typeof window.$ !== 'function') (function () {
   } catch(e){}
 })();
 
-function buildText__LEGACY_DO_NOT_USE(mode, data) {
-  data = data || {};
-  // Normalized / trimmed inputs
-  const link = String(data.url || data.link || "").trim();
-  const email = String(data.email || "").trim();
-  const phone = String(data.phone || "").trim();
-  const smsBody = String(data.sms_body || data.smsBody || "").trim();
-  const geo = String(data.geo || "").trim();
-  const title = String(data.title || "").trim();
-  const note = String(data.note || "").trim();
-
-  // URL type (default)
-  if (mode === "url" || mode === "link" || mode === "website" || !mode) {
-    return link || "";
-  }
-
-  // Mailto
-  if (mode === "email") {
-    const subj = String(data.subject || "").trim();
-    const body = String(data.body || "").trim();
-    const q = [];
-    if (subj) q.push("subject=" + encodeURIComponent(subj));
-    if (body) q.push("body=" + encodeURIComponent(body));
-    const qs = q.length ? "?" + q.join("&") : "";
-    return email ? ("mailto:" + email + qs) : "";
-  }
-
-  // Tel
-  if (mode === "phone" || mode === "tel") {
-    return phone ? ("tel:" + phone.replace(/\s+/g, "")) : "";
-  }
-
-  // SMS
-  if (mode === "sms") {
-    // Format: sms:+15551234567?body=hi
-    const q = smsBody ? ("?body=" + encodeURIComponent(smsBody)) : "";
-    return phone ? ("sms:" + phone.replace(/\s+/g, "") + q) : "";
-  }
-
-  // Geo
-  if (mode === "geo") {
-    // geo:lat,lng?q=label
-    return geo || "";
-  }
-
-  // Plain text / note
-  if (mode === "text" || mode === "note") {
-    const parts = [];
-    if (title) parts.push(title);
-    if (note) parts.push(note);
-    return parts.join("\n").trim();
-  }
-
-  // vCard (basic)
-  if (mode === "vcard") {
-    const first = String(data.first || "").trim();
-    const last = String(data.last || "").trim();
-    const org = String(data.org || "").trim();
-    const phone2 = String(data.phone2 || "").trim();
-    const email2 = String(data.email2 || "").trim();
-    const url2 = String(data.url2 || "").trim();
-
-    const lines = [];
-    lines.push("BEGIN:VCARD");
-    lines.push("VERSION:3.0");
-    lines.push("N:" + last + ";" + first + ";;;");
-    lines.push("FN:" + [first, last].filter(Boolean).join(" "));
-    if (org) lines.push("ORG:" + org);
-    if (phone) lines.push("TEL;TYPE=CELL:" + phone);
-    if (phone2) lines.push("TEL;TYPE=WORK:" + phone2);
-    if (email2 || email) lines.push("EMAIL:" + (email2 || email));
-    if (url2 || link) lines.push("URL:" + (url2 || link));
-    lines.push("END:VCARD");
-    return lines.join("\n");
-  }
-
-  // Fallback to URL
-  return link || "";
-}
-
 // Small helper to measure a text line in SVG space (rough; uses canvas)
 // =====================================================
 //  EXTRACTED: CodeDesk Custom QR Code Regime
@@ -1866,7 +1786,10 @@ window.refreshBackground = function refreshBackground () {
 }
 
 // ---- buildText(): QR payload encoder (type/mechanicals) ----
+// The one definition that runs. checks/host-contract.mjs holds it to that, and to the guard below.
 function buildText(){
+    // Host mode (codedesk-host.js): the host's address, verbatim — never computed, never altered (no UTM).
+    if (typeof window.CODEDESK_HOST_ADDRESS === 'string') return window.CODEDESK_HOST_ADDRESS;
     const _typeSel = document.getElementById('qrType');
     const t = _typeSel ? (_typeSel.value || '') : '';
     switch(t){
@@ -2004,9 +1927,9 @@ function buildText(){
         // EMPTY FORM produced a WORKING QR — one that scans, addresses a stranger's
         // number and says Hello. A blank field must yield a blank payload so the
         // preview is visibly empty rather than plausibly wrong.
-        // ⭐ buildText()'s "SMS" case in qr_ui_toolkit.js already does this correctly,
-        // but the manifest's type is "Message", so that twin is never reached. If you
-        // change one, change both.
+        // ⭐ This is the only buildText(). qr_ui_toolkit.js once held a twin whose "SMS"
+        // case got this right, but no manifest type is "SMS", so it never ran; it was
+        // cut 2026-11-23. checks/host-contract.mjs fails if a second one comes back.
         const num = String(val("smsNumber") || "").trim().replace(/[^\d+]/g, "");
         const txt = String(val("smsText") || "").trim();
         if (!num) return "";

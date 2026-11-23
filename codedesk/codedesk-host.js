@@ -24,8 +24,8 @@
    - compute an address — from its own origin, a field, or anything else. The
      host computes it from the town's domain; a card printed from staging must
      still encode the town's real address.
-   - alter the address: no UTM, no normalising. qr_ui_toolkit.js's buildText()
-     returns window.CODEDESK_HOST_ADDRESS verbatim when it is set.
+   - alter the address: no UTM, no normalising. qr_sync_pipeline.js's buildText()
+     (the only one) returns window.CODEDESK_HOST_ADDRESS verbatim when it is set.
    - accept a message from anyone but the declared host, or send to anyone else.
    - truncate what it is given: an address that is not absolute http(s), or a
      caption longer than the headline field holds, is refused with a reason.
@@ -81,7 +81,7 @@
       return;
     }
 
-    // Verbatim. buildText() returns this and ignores the URL field and the UTM inputs.
+    // Verbatim. buildText() (qr_sync_pipeline.js) returns this and ignores the URL field and the UTM inputs.
     window.CODEDESK_HOST_ADDRESS = address;
     document.body.classList.add('codedesk-address-locked');
 

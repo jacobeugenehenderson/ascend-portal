@@ -1,36 +1,5 @@
 console.log('[qr_ui_toolkit.js] SCRIPT LOADING... (v2024-DEBUG)');
 
-// =====================================================
-//  Render-plane invariant: buildText() must always exist
-//  - Prevents render() structural block if earlier UI wiring throws.
-//  - Real buildText() (below) will overwrite this once reached.
-// =====================================================
-if (typeof window.buildText !== 'function') {
-  window.buildText = function buildText() {
-    // Host mode (codedesk-host.js): the host's address, verbatim — never computed, never altered.
-    if (typeof window.CODEDESK_HOST_ADDRESS === 'string') return window.CODEDESK_HOST_ADDRESS;
-    try {
-      const sel = document.getElementById('qrType');
-      const t = sel ? String(sel.value || '') : '';
-
-      // Minimal always-on payload; mirrors canonical URL fallback behavior.
-      if (t === 'URL') {
-        const el =
-          document.getElementById('urlData') ||
-          document.getElementById('url') ||
-          document.getElementById('URL');
-        const raw = el ? String(el.value || '') : '';
-        const s = raw.trim();
-        return s || 'https://jacobhenderson.studio';
-      }
-    } catch (_e) {}
-
-    return 'https://jacobhenderson.studio';
-  };
-}
-
-console.log('[PROBE ui_toolkit]', { href: String(location && location.href || ''), topEqSelf: (window === window.top), selfName: String(window.name || ''), hasWinBuildText: (typeof window.buildText === 'function'), hasLexBuildText: (typeof buildText === 'function') });
-
 /* =====================================================
  *  Preview Authority Guard — block legacy QRCode.js from
  *  writing into #qrMount after custom SVG render.
@@ -1019,141 +988,6 @@ function getTypeFields(type){
   };
   try { window.wireColorHexSync(); } catch (e) {}
 
-// --- Build QR "text" for each Type (simple, pragmatic encoders for preview) ---
-function buildText(){
-    // Host mode (codedesk-host.js): the host's address, verbatim — never computed, never altered (no UTM).
-    if (typeof window.CODEDESK_HOST_ADDRESS === 'string') return window.CODEDESK_HOST_ADDRESS;
-    const _typeSel = document.getElementById('qrType');
-    const t = _typeSel ? (_typeSel.value || '') : '';
-    switch(t){
-      case "URL": {
-        // NOTE: field IDs come from qr_type_manifest.json; support common variants
-                const raw =
-          val("urlData") ||
-          val("url") ||
-          val("href") ||
-          val("link") ||
-          val("destination") ||
-          val("targetUrl") ||
-          "";
-
-        // If empty, export empty (no placeholder payloads)
-        const rawTrim = String(raw || "").trim();
-        if (!rawTrim) {
-          // Embed: the easter egg (qr_app-bootstrapper.js). Elsewhere, unchanged.
-          if (window.CODEDESK_EMBED_MODE === true) return window.CODEDESK_EMBED_BLANK_ADDRESS;
-          return "https://jacobhenderson.studio";
-        }
-
-        // read optional utm fields (support common variants)
-        const s = (val("utmSource")   || val("utm_source")   || "").trim();
-        const m = (val("utmMedium")   || val("utm_medium")   || "").trim();
-        const c = (val("utmCampaign") || val("utm_campaign") || "").trim();
-        const t = (val("utmTerm")     || val("utm_term")     || "").trim();
-        const k = (val("utmContent")  || val("utm_content")  || "").trim();
-
-        // If no UTMs, return raw as-is
-        const has = (s || m || c || t || k);
-        if (!has) return rawTrim;
-
-        // Append/merge UTMs preserving existing query/hash
-        try{
-          const u = new URL(rawTrim);
-          if (s) u.searchParams.set("utm_source", s);
-          if (m) u.searchParams.set("utm_medium", m);
-          if (c) u.searchParams.set("utm_campaign", c);
-          if (t) u.searchParams.set("utm_term", t);
-          if (k) u.searchParams.set("utm_content", k);
-          return u.toString();
-        }catch(e){
-          // If raw isn't a valid URL for URL(), do a pragmatic string append
-          const parts = rawTrim.split("#");
-          const base = parts[0];
-          const hash = parts.length > 1 ? ("#" + parts.slice(1).join("#")) : "";
-          const hasQ = base.indexOf("?") >= 0;
-          const q = [];
-          if (s) q.push("utm_source=" + encodeURIComponent(s));
-          if (m) q.push("utm_medium=" + encodeURIComponent(m));
-          if (c) q.push("utm_campaign=" + encodeURIComponent(c));
-          if (t) q.push("utm_term=" + encodeURIComponent(t));
-          if (k) q.push("utm_content=" + encodeURIComponent(k));
-          return base + (hasQ ? "&" : "?") + q.join("&") + hash;
-        }
-      }
-
-      case "EMAIL": {
-        const to = (val("emailTo") || val("to") || val("email") || "").trim();
-        const subj = (val("emailSubject") || val("subject") || "").trim();
-        const body = (val("emailBody") || val("body") || val("message") || "").trim();
-        const qp = [];
-        if (subj) qp.push("subject=" + encodeURIComponent(subj));
-        if (body) qp.push("body=" + encodeURIComponent(body));
-        return "mailto:" + encodeURIComponent(to) + (qp.length ? ("?" + qp.join("&")) : "");
-      }
-
-      case "PHONE": {
-        const p = (val("phoneNumber") || val("phone") || val("tel") || "").trim();
-        return p ? ("tel:" + p.replace(/[^\d+]/g, "")) : "tel:";
-      }
-
-      case "SMS": {
-        const p = (val("smsNumber") || val("phoneNumber") || val("phone") || val("tel") || "").trim();
-        const msg = (val("smsMessage") || val("message") || val("body") || "").trim();
-        const base = p ? ("sms:" + p.replace(/[^\d+]/g, "")) : "sms:";
-        return msg ? (base + "?body=" + encodeURIComponent(msg)) : base;
-      }
-
-      case "WIFI": {
-        const ssid = (val("wifiSsid") || val("ssid") || "").trim();
-        const pass = (val("wifiPassword") || val("password") || val("pass") || "").trim();
-        const sec  = (val("wifiSecurity") || val("security") || val("encryption") || "WPA").trim();
-        const hidden = !!val("wifiHidden");
-        if (!ssid) return "";
-        return `WIFI:T:${sec};S:${ssid};P:${pass};H:${hidden ? "true" : "false"};;`;
-      }
-
-      case "VCARD": {
-        const fn   = (val("vcardName") || val("name") || "").trim();
-        const org  = (val("vcardOrg") || val("org") || "").trim();
-        const title= (val("vcardTitle") || val("title") || "").trim();
-        const tel  = (val("vcardPhone") || val("phone") || "").trim();
-        const email= (val("vcardEmail") || val("email") || "").trim();
-        const url  = (val("vcardUrl") || val("url") || "").trim();
-
-        // Minimal vCard 3.0
-        return [
-          "BEGIN:VCARD",
-          "VERSION:3.0",
-          fn ? ("FN:" + fn) : "",
-          org ? ("ORG:" + org) : "",
-          title ? ("TITLE:" + title) : "",
-          tel ? ("TEL:" + tel) : "",
-          email ? ("EMAIL:" + email) : "",
-          url ? ("URL:" + url) : "",
-          "END:VCARD"
-        ].filter(Boolean).join("\n");
-      }
-
-      case "MAP": {
-        const q   = val("mapQuery");
-        const lat = val("mapLat");
-        const lng = val("mapLng");
-        const prov= val("mapProvider");
-        if(lat && lng){
-          if(prov==="geo"){ return `geo:${lat},${lng}`; }
-          // default to Google maps link
-          return `https://maps.google.com/?q=${lat},${lng}`;
-        }
-        return q ? `https://maps.google.com/?q=${encodeURIComponent(q)}` : "https://maps.google.com";
-      }
-      default:
-        return "CODEDESK";
-    }
-  }
-
-// Ensure buildText is global (render-plane invariant)
-window.buildText = buildText;
-
 function codedeskSetLocked(locked){
     // Reflect lock state on <body> (styling + debugging sanity)
     try { document.body && document.body.classList && document.body.classList.toggle('codedesk-locked', !!locked); } catch(e){}
@@ -1396,8 +1230,6 @@ function applyClickThroughForMobile() {
   const pass  = window.matchMedia('(max-width: 1279px)').matches;
   const stage = document.querySelector('.preview-stage');
 
-  console.log('[PROBE render]', { href: String(location && location.href || ''), topEqSelf: (window === window.top), selfName: String(window.name || ''), hasWinBuildText: (typeof window.buildText === 'function'), hasLexBuildText: (typeof buildText === 'function') });
-  
   if (!stage) return;
 
   const wrap   = stage.querySelector('.absolute'); // inner absolute inset wrapper
