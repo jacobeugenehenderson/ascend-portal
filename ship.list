@@ -42,19 +42,22 @@ copydesk/frontend/assets/js/copydesk_api_client.js   # job.html:194, subjob.html
 copydesk/frontend/assets/js/copydesk_job_view.js     # job.html:195
 copydesk/frontend/assets/js/copydesk_subjob_view.js  # subjob.html:312
 
-# --- Codedesk (contents to be replaced from dev.nosync/codedesk in a later brief) ---
+# --- Codedesk (from dev.nosync/codedesk at af449bc, the commit Pages served on 2026-11-17) ---
+# codedesk/ load lines below are cited (at codedesk@af449bc). Quoin, 2026-11-17.
 codedesk/index.html                          # Codedesk entry (ascend.js:37 CODEDESK_URL)
-codedesk/qr_app-bootstrapper.js              # codedesk/index.html:443
-codedesk/qr_ui_toolkit.js                    # codedesk/index.html:444
-codedesk/qr_render_engine.js                 # codedesk/index.html:445
-codedesk/qr_state_engine.js                  # codedesk/index.html:446
-codedesk/qr_sync_pipeline.js                 # codedesk/index.html:447
-codedesk/qr_type_manifest.json               # fetched by qr_app-bootstrapper.js:125
-codedesk/qr_templates.json                   # fetched by qr_app-bootstrapper.js:139 and ascend.js:42 (portal Codedesk lane)
-codedesk/styles/theme.css                    # codedesk/index.html:47
+codedesk/qr_app-bootstrapper.js              # codedesk/index.html:443 (at codedesk@af449bc)
+codedesk/codedesk-host.js                    # codedesk/index.html:444 (at codedesk@af449bc)
+codedesk/qr_ui_toolkit.js                    # codedesk/index.html:445 (at codedesk@af449bc)
+codedesk/qr_render_engine.js                 # codedesk/index.html:446 (at codedesk@af449bc)
+codedesk/qr_state_engine.js                  # codedesk/index.html:447 (at codedesk@af449bc)
+codedesk/qr_sync_pipeline.js                 # codedesk/index.html:448 (at codedesk@af449bc)
+codedesk/embed-height.js                     # codedesk/index.html:558 (at codedesk@af449bc)
+codedesk/qr_type_manifest.json               # fetched by qr_app-bootstrapper.js:147 (at codedesk@af449bc)
+codedesk/qr_templates.json                   # fetched by qr_app-bootstrapper.js:161 (at codedesk@af449bc) and ascend.js:42 (portal Codedesk lane)
+codedesk/styles/theme.css                    # codedesk/index.html:46 (at codedesk@af449bc)
 codedesk/vendor/qrcode.min.js                # vendored QR library; NOT loaded today (bootstrapper uses cdnjs), ships as a vendored lib per brief
-codedesk/assets/love.html                    # default QR target (qr_sync_pipeline.js:1483); redirects to love.png
-codedesk/assets/love.png                     # love.html:18,21
+codedesk/assets/love.html                    # default QR target, normal mode (qr_sync_pipeline.js:1889, at codedesk@af449bc); redirects to love.png
+codedesk/assets/love.png                     # love.html:18,21 (at codedesk@af449bc)
 
 # --- Library ----------------------------------------------------------------------
 library/index.html                           # Library page (ascend.js:87 FILEROOM_URL)

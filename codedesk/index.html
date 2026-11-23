@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <meta name="codedesk-version" content="unversioned"><!-- publish.sh stamps the release tag here -->
   <meta name="viewport" content="width=device-width,initial-scale=1" />
 
   <!-- <head>  -->
@@ -41,9 +42,7 @@
  
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- Your stylesheet -->
-  <link rel="stylesheet" href="/ascend-portal/assets/ascend.css">
-  <link rel="stylesheet" href="/ascend-portal/assets/ascend-apps.css">
+  <!-- One stylesheet. The portal's two are folded into it, in cascade order. -->
   <link rel="stylesheet" href="./styles/theme.css">
 </head>
 
@@ -304,7 +303,7 @@
       <label class="text-sm" id="centerScaleWrap">
         <span class="block mb-1">Scale</span>
         <div class="flex items-center gap-2">
-          <input id="centerScale" type="number" step="0.05" min="0.1" max="1.5" class="w-full rounded-md border px-3 py-2" value="2" />
+          <input id="centerScale" type="number" step="0.05" min="0.1" max="1.5" class="w-full rounded-md border px-3 py-2" value="1" />
         </div>
       </label>
     </div>
@@ -416,11 +415,12 @@
         <div class="text-sm font-medium"></div>
         <input id="emojiSearch" type="text" placeholder="Search…" class="ml-auto w-64 rounded-md border px-3 py-2 text-sm" />
         <button
-        id="emojiClose"
-        class="ml-auto px-3 py-2 rounded-md border bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-neutral-100 text-sm hover:bg-neutral-300 dark:hover:bg-neutral-600 transition"
-      >
-      x
-      </button>
+          id="emojiClose"
+          type="button"
+          class="emoji-close"
+          aria-label="Close emoji picker"
+          title="Close"
+        >×</button>
       </div>
       <div class="max-h-[60vh] overflow-auto p-4">
         <div id="emojiGrid" class="grid emoji-grid gap-2"></div>
@@ -440,11 +440,12 @@
 </script>
 
 <!-- CodeDesk split modules (ordered, deterministic) -->
-<script defer src="./qr_app-bootstrapper.js?v=20260119"></script>
-<script defer src="./qr_ui_toolkit.js?v=20260119"></script>
+<script defer src="./qr_app-bootstrapper.js?v=20261114b"></script>
+<script defer src="./codedesk-host.js"></script>
+<script defer src="./qr_ui_toolkit.js?v=20261114c"></script>
 <script defer src="./qr_render_engine.js?v=20260119d"></script>
 <script defer src="./qr_state_engine.js?v=20260119"></script>
-<script defer src="./qr_sync_pipeline.js?v=20260119f"></script>
+<script defer src="./qr_sync_pipeline.js?v=20261115a"></script>
 
 <!-- Emoji picker wiring -->
 <script type="module">
@@ -494,7 +495,13 @@
   picker.style.border = '0';
 
   const applyPickerTheme = () => {
-    picker.setAttribute('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+    // emoji-picker-element has no "theme" attribute. It follows
+    // prefers-color-scheme unless the element carries a light/dark CLASS, so
+    // the attribute below was set correctly and silently ignored: on a machine
+    // preferring dark, the picker rendered dark inside a light app.
+    const dark = document.documentElement.classList.contains('dark');
+    picker.classList.toggle('dark', dark);
+    picker.classList.toggle('light', !dark);
   };
   applyPickerTheme();
   document.getElementById('themeToggle')?.addEventListener('click', applyPickerTheme);
@@ -548,5 +555,6 @@ new MutationObserver(() => applyPickerTheme())
   </div>
 </div>
 
+<script src="./embed-height.js"></script>
 </body>
 </html>

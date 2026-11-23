@@ -347,7 +347,10 @@ window.codedeskFinishSetup = function codedeskFinishSetup(){
       : null);
     const hasWf = !!rec;
 
-    const ok = (accepted && !!fname && !hasWf);
+    // Embed mode has no filename ceremony: the sparkle downloads a PNG rather
+    // than writing a working file, so there is no name for it to gate. Leaving
+    // the general rule in force disabled the only export control the embed has.
+    const ok = (window.CODEDESK_EMBED_MODE === true) || (accepted && !!fname && !hasWf);
 
     document.querySelectorAll('button').forEach(b => {
       if (!isFinishButton(b)) return;
@@ -381,7 +384,11 @@ window.codedeskFinishSetup = function codedeskFinishSetup(){
         } catch(e){}
       } else {
         b.disabled = false;
-        try { b.removeAttribute('title'); } catch(e){}
+        // The embed titles this button 'Download PNG' at boot; don't strip that.
+        try {
+          if (window.CODEDESK_EMBED_MODE === true) b.setAttribute('title', 'Download PNG');
+          else b.removeAttribute('title');
+        } catch(e){}
 
         // restore label if we previously preserved it
         try {
@@ -459,7 +466,14 @@ window.codedeskFinishSetup = function codedeskFinishSetup(){
       const finishCard = stepper.querySelector('.step-card[data-step="finish"]');
       if (finishCard) {
         const preferSmooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        finishCard.scrollIntoView({ block: 'start', behavior: preferSmooth ? 'smooth' : 'auto' });
+        const behavior = preferSmooth ? 'smooth' : 'auto';
+        // Framed: our own window only — scrollIntoView() would scroll the host
+        // page too (see the same guard in qr_ui_toolkit.js).
+        if (window.self !== window.top) {
+          window.scrollTo({ top: finishCard.getBoundingClientRect().top + window.scrollY, behavior });
+        } else {
+          finishCard.scrollIntoView({ block: 'start', behavior });
+        }
       }
     }
   } catch(e){}
@@ -859,6 +873,51 @@ window.codedeskFinishSetup = function codedeskFinishSetup(){
     }
   } catch(_e){}
 
+  // =====================================================
+  // EMBED MODE: Download PNG directly instead of FileRoom sync
+  // -----------------------------------------------------
+  // This runs BEFORE the filename gate and the working-file lookups below,
+  // all of which concern a Drive record the embed never writes. The gate reads
+  // #codedeskFilename, which the embed hides and never fills, so it is always
+  // empty: with this block sitting after it, every sparkle click returned
+  // early and nothing was ever downloaded.
+  // =====================================================
+  if (window.CODEDESK_EMBED_MODE === true) {
+    if (window.__CODEDESK_FINISH_INFLIGHT__ === true) return;
+    window.__CODEDESK_FINISH_INFLIGHT__ = true;
+    console.log('[✨ click] EMBED MODE — downloading PNG');
+    try {
+      btn.disabled = true;
+      btn.classList.add('is-busy');
+      btn.textContent = 'Saving…';
+
+      // No filename input here, so the name comes from the same helper the
+      // export buttons use: the campaign field, falling back to the code type.
+      const pngFilename = (typeof buildSuggestedFilename === 'function')
+        ? buildSuggestedFilename('png')
+        : 'qr.png';
+
+      if (window.CODEDESK_HOST && typeof window.codedeskHostDeliver === 'function') {
+        // Host mode: the finished card goes back to the host (PNG + design); nothing is downloaded or stored.
+        await window.codedeskHostDeliver();
+      } else if (typeof window.downloadPng === 'function') {
+        await window.downloadPng(pngFilename);
+        console.log('[✨ click] EMBED MODE — PNG downloaded:', pngFilename);
+      } else {
+        console.error('[✨ click] EMBED MODE — downloadPng not available');
+      }
+    } catch (embedErr) {
+      console.error('[✨ click] EMBED MODE error:', embedErr);
+    } finally {
+      // Reset button state (allow re-download)
+      btn.disabled = false;
+      btn.classList.remove('is-busy');
+      btn.textContent = '✨';
+      try { window.__CODEDESK_FINISH_INFLIGHT__ = false; } catch(_e){}
+    }
+    return; // Exit early — do not run normal FileRoom flow
+  }
+
   // Ceremony contract:
   // - Enter unlocks the workspace (no server writes)
   // - ✨ creates the working file + Drive/FileRoom artifacts (one-time), then disappears forever
@@ -914,47 +973,6 @@ window.codedeskFinishSetup = function codedeskFinishSetup(){
   window.__CODEDESK_FINISH_INFLIGHT__ = true;
   console.log('[✨ click] proceeding with setup...');
 
-  // =====================================================
-  // EMBED MODE: Download PNG directly instead of FileRoom sync
-  // =====================================================
-  if (window.CODEDESK_EMBED_MODE === true) {
-    console.log('[✨ click] EMBED MODE — downloading PNG');
-    try {
-      btn.disabled = true;
-      btn.classList.add('is-busy');
-      btn.textContent = 'Saving…';
-
-      // Build filename from the ceremony input
-      const baseName = String(fname || 'qr').trim()
-        .replace(/[^\w\d\-_\s]+/g, '_')
-        .replace(/\s+/g, '_')
-        .replace(/_+/g, '_')
-        .replace(/^_+|_+$/g, '')
-        .substring(0, 40) || 'qr';
-      const pngFilename = baseName + '.png';
-
-      // Download the PNG
-      if (typeof window.downloadPng === 'function') {
-        await window.downloadPng(pngFilename);
-        console.log('[✨ click] EMBED MODE — PNG downloaded:', pngFilename);
-      } else {
-        console.error('[✨ click] EMBED MODE — downloadPng not available');
-      }
-
-      // Reset button state (allow re-download)
-      btn.disabled = false;
-      btn.classList.remove('is-busy');
-      btn.textContent = '✨';
-    } catch (embedErr) {
-      console.error('[✨ click] EMBED MODE error:', embedErr);
-      btn.disabled = false;
-      btn.classList.remove('is-busy');
-      btn.textContent = '✨';
-    } finally {
-      try { window.__CODEDESK_FINISH_INFLIGHT__ = false; } catch(_e){}
-    }
-    return; // Exit early — do not run normal FileRoom flow
-  }
 
   // =====================================================
   // NORMAL MODE: FileRoom sync (Ascend integration)
@@ -1225,6 +1243,342 @@ window.codedeskSyncFileRoomNow = async function codedeskSyncFileRoomNow(reason){
 
 /* === DOM READY (boot) ========================================= */
 (function(){
+  // =====================================================
+  // EMBED MODE: the landing state
+  // =====================================================
+  // Embed mode opens on a finished code rather than an empty one: a blank
+  // black-and-white square demonstrates nothing. Caption starts open so the first thing
+  // visible is an editable field, not four closed drawers.
+  //
+  // NO CAPTION IS SEEDED, deliberately (17 Aug 2026). It used to land on
+  // "Scan me", and render_engine draws a caption whenever the text is non-empty
+  // — which makes the card TALLER THAN IT IS WIDE. Framed, that costs vertical
+  // space the embedding page has to give it before a visitor has done anything.
+  // Empty caption -> showCaption false -> a square card. Nothing is hidden or
+  // removed: the field is still there, still open, still the first thing you can
+  // type into, so "Change anything" on the page above stays true.
+  //
+  // The type fields (#urlData among them) are built from the manifest at render
+  // time, so this cannot run straight through — it waits for the field to exist,
+  // for a bounded number of frames, and gives up quietly rather than spinning.
+  function codedeskApplyEmbedLandingState(){
+    if (window.__CODEDESK_EMBED_LANDING_APPLIED__) return;
+    // Host mode opens on the host's address, not the portfolio's demo card.
+    if (window.CODEDESK_HOST) return;
+
+    // No URL is seeded: the field opens blank and the code encodes the easter egg
+    // (qr_app-bootstrapper.js). It seeded www.okQRal.com until 2026-11-14, when
+    // that domain lapsed and the portfolio's demo code led to a parked page.
+    const MAX_FRAMES      = 60; // ~1s at 60fps; the field appears in the first few
+
+    let frames = 0;
+
+    (function attempt(){
+      const urlField = document.getElementById('urlData');
+      if (!urlField) {
+        if (++frames > MAX_FRAMES) {
+          console.warn('EMBED landing: #urlData never appeared; leaving the app as it boots');
+          return;
+        }
+        requestAnimationFrame(attempt);
+        return;
+      }
+
+      window.__CODEDESK_EMBED_LANDING_APPLIED__ = true;
+
+      /* #campaign is left EMPTY on purpose — see the note above. */
+
+      // -------------------------------------------------------------------
+      // THE LANDING DESIGN. Jacob's, built in the app and transcribed here.
+      //
+      // Jacob's, set in the app on 2026-11-15 and transcribed here: a top hat in
+      // the centre, ⚫ modules, antique-gold circle rings around ⚫ centres, on a
+      // white card that fades out to transparent at the top. It replaced a
+      // western (a cowboy for ok-QR-al, the OK Corral) when okqral.com lapsed
+      // and the code began encoding the résumé instead.
+      //
+      // MEASURED, not judged by eye: screenshots of the card on its real ground,
+      // decoded with BarcodeDetector at every 10px from 100 to 500 wide —
+      //   this design            34/41, smallest 160px
+      //   the ▪️ top hat before   33/41, smallest 180px
+      //   this, top made opaque  34/41, smallest 130px
+      // Isolated misses occur in all three; this is at least as robust as what
+      // it replaced. Re-decode after changing modules, eyes or the card.
+      //
+      // Every one of these ships with a default, so the setter always writes.
+      const force = (id, value) => {
+        const node = document.getElementById(id);
+        if (!node) return;
+        node.value = value;
+        node.dispatchEvent(new Event('input',  { bubbles: true }));
+        node.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      const forceColor = (id, hex) => { force(id, hex); force(id + 'Hex', hex); };
+
+      // modules: ⚫ as EMOJI — emoji as the code itself, not just its ornament.
+      // Scale 1: a round glyph already leaves gaps between cells.
+      //
+      // The three finder patterns stay solid rings on purpose. A decoder locates
+      // those before it can read anything.
+      //
+      // bodyColor is set but unused while the fill is Emoji; it is kept so
+      // switching the fill back to Shape lands on a colour rather than on black.
+      force('modulesMode',    'Emoji');
+      force('modulesEmoji',   '\u26AB');
+      force('moduleShape',    'Rounded');
+      force('modulesScale',   '1');
+      forceColor('bodyColor', '#3e2f04');
+
+      // eyes: antique-gold circle rings, ⚫ centres at 1.15.
+      // ⚠ The gold is AT the edge: #A67C00 is 3.00:1 against
+      // jacobhenderson.studio's paper and 3.82:1 on white, where ~3:1 is what a
+      // decoder wants for the finder patterns it looks for first. Do not lighten it.
+      force('eyeRingShape',   'Circle');
+      forceColor('eyeRingColor', '#A67C00');
+      force('eyeCenterShape', 'Circle');
+      force('eyeCenterMode',  'Emoji');
+      force('eyeCenterEmoji', '\u26AB');
+      forceColor('eyeCenterColor', '#C65A1E');   // kept for a switch back to Shape
+      force('eyeCenterScale', '1.15');
+
+      // the centre
+      force('centerMode',     'Emoji');
+      force('centerEmoji',    '\u{1F3A9}');
+      force('centerScale',    '1');
+
+      // White, opaque at the foot and fading to TRANSPARENT at the top — Jacob's
+      // setting. Two finder patterns sit in the fade, so on the page they stand on
+      // CodeDesk's light ground; a downloaded PNG dropped on a dark ground will
+      // read worse. Opaque top measured slightly better at the smallest sizes
+      // (130px against 160px) and is the fix if that ever matters.
+      force('bgTopColor',     '#ffffff'); force('bgTopHex',    '#ffffff');
+      force('bgBottomColor',  '#ffffff'); force('bgBottomHex', '#ffffff');
+
+      // ⚠ UNLINK FIRST OR THE TWO ALPHAS CANNOT DIFFER. The pair is LINKED by
+      // default (qr_ui_toolkit.js:660, stored in localStorage) and a linked
+      // pair mirrors each slider onto the other on input. Seeding therefore
+      // fought itself: setting the top to 0 mirrored 0 onto the bottom, then
+      // setting the bottom to 100 mirrored 100 back onto the top, and the card
+      // rendered flat opaque with no fade at all. That is why the transparency
+      // never arrived, and no amount of re-ordering these two lines fixes it —
+      // mirroring makes them equal by definition.
+      //
+      // Click the app's own toggle rather than writing its storage key, so the
+      // chain glyph and aria-pressed stay truthful. It leaves the visitor
+      // unlinked, which is the honest state for what they are looking at: a
+      // gradient whose two ends really do differ.
+      const bgLink = document.getElementById('bgLink');
+      if (bgLink && bgLink.getAttribute('aria-pressed') === 'true') bgLink.click();
+
+      force('bgTopAlpha',     '0');   force('bgTopAlphaNum',    '0');
+      force('bgBottomAlpha',  '100'); force('bgBottomAlphaNum', '100');
+
+      force('fontFamily',     'Work Sans');
+      // -------------------------------------------------------------------
+
+      // Open Caption by clicking its own toggle, so the accordion bookkeeping
+      // (aria-expanded, is-open, the stepper's mode classes) is done by the code
+      // that owns it. Setting display directly would drift from that logic.
+      //
+      // Two things make a single click unreliable. The accordion handler ignores
+      // clicks while the stepper is locked, and boot order does not guarantee the
+      // unlock has landed by the time this runs — a swallowed click leaves every
+      // drawer shut and looks like nothing happened. So ask for the unlock
+      // explicitly, then confirm the panel actually opened instead of assuming.
+      try {
+        if (typeof window.codedeskSetLocked === 'function') window.codedeskSetLocked(false);
+
+        // Mechanicals, which now carries the URL and the caption both.
+        const card = document.querySelector('#stepper .step-card[data-step="mechanicals"]');
+        const btn   = card && card.querySelector('[data-step-toggle]');
+        const panel = card && card.querySelector('[data-step-panel]');
+        const isOpen = () => !!(panel && getComputedStyle(panel).display !== 'none');
+
+        // Re-asserted over about a second rather than clicked once, because
+        // something legitimately closes it afterwards: codedeskSetLocked()
+        // shuts every drawer as part of its job, and the filename gate calls it
+        // while wiring. Whether that lands before or after this runs depends on
+        // boot timing, so a single click is a coin toss — on a lazily loaded
+        // frame it came up tails and the embed showed three shut drawers.
+        //
+        // Only ever clicks when the panel is closed, so it cannot toggle a
+        // drawer the visitor has just opened, and it stops asserting after a
+        // second, so it cannot fight them either.
+        if (btn && panel) {
+          const ensureOpen = () => { if (!isOpen()) btn.click(); };
+          [0, 50, 150, 300, 600, 1000].forEach((delay) => setTimeout(ensureOpen, delay));
+          setTimeout(() => {
+            if (!isOpen()) console.warn('EMBED landing: content drawer would not stay open');
+          }, 1200);
+        }
+      } catch (e) {
+        console.warn('EMBED landing: could not open Caption', e);
+      }
+
+      try { if (typeof window.render === 'function') window.render(); } catch (e) {}
+      console.log('🔧 EMBED MODE — landing state applied');
+    })();
+  }
+
+  // =====================================================
+  // EMBED MODE: one content drawer, tracking folded away
+  // =====================================================
+  // Framed, the four drawers split things that belong together: the URL lived in
+  // Mechanicals, the words printed under it lived in Caption, and a visitor had
+  // to open two drawers to change the two things they would actually change.
+  // Caption moves into this drawer, Mechanicals leads, and the fields nobody
+  // touches on a first look — the caption and the UTM parameters — fold into an
+  // Advanced disclosure rather than being removed. (Caption joined them on
+  // 2026-11-16, when the site fixed the frame at 3:2: Jacob.)
+  function codedeskGroupAdvancedFields(){
+    const details = document.getElementById('detailsPanel');
+    const mechPanel = document.querySelector(
+      '#stepper .step-card[data-step="mechanicals"] [data-step-panel]');
+    if (!details || !mechPanel) return;
+
+    // Rebuilt from scratch each time rather than skipped-if-present: the box
+    // lives outside #detailsPanel so it can sit last, and renderTypeForm empties
+    // that panel on every type change, so a surviving box would hold rows that
+    // no longer belong to the current type.
+    // Caption lives INSIDE the box (Jacob, 2026-11-16: framed at a fixed 3:2,
+    // the frame cannot spare a second open field), so lift it out before the
+    // stale box goes, or the rebuild would delete it with the box.
+    const cap = document.getElementById('embedCaptionGroup');
+    const stale = document.getElementById('embedAdvanced');
+    if (stale) {
+      if (cap && stale.contains(cap)) mechPanel.appendChild(cap);
+      stale.remove();
+    }
+
+    // ⛔ NAMED PER TYPE, never a positional rule. A general "first field is
+    // primary" heuristic would bury the WiFi password and most of a contact card,
+    // which is why this started as tracking-params-only. It is still explicit —
+    // just no longer hard-coded to `utm`, so a type can say which of ITS fields
+    // are the ones nobody touches on a first look.
+    // ⭐ Message: the mode selector. The two things anyone came to set are the
+    // number and the words; the mode is a fork most senders never take.
+    const ADVANCED_FIELDS = {
+      URL:     [/^utm/],
+      Message: [/^msgMode$/],
+    };
+    const type = (document.getElementById('qrType') || {}).value || '';
+    const patterns = ADVANCED_FIELDS[type] || [];
+
+    const rows = [...details.querySelectorAll('.fldRow')].filter((row) =>
+      [...row.querySelectorAll('[id]')].some((f) => patterns.some((re) => re.test(f.id))));
+    // A type with no advanced fields of its own (Map) still gets the box: the
+    // caption is in it.
+    if (!rows.length && !cap) return;
+
+    const box = document.createElement('details');
+    box.id = 'embedAdvanced';
+    box.className = 'embed-advanced';
+
+    const summary = document.createElement('summary');
+    summary.textContent = 'Advanced';
+    // No display on the summary: summary{display:flex} breaks <details> in
+    // Safari while looking fine in Chrome.
+    box.appendChild(summary);
+
+    // Caption first: of the folded fields it is the one most reached for.
+    if (cap) box.appendChild(cap);
+    rows.forEach((row) => box.appendChild(row));
+
+    // Last in the panel, after the payload's own fields.
+    mechPanel.appendChild(box);
+
+    // ⚠️ RESISTBOT IS DECLARED AND UNBUILT. `msgMode` is read by NOTHING — grep it:
+    // both payload builders ignore it, so picking Resistbot today changes no output.
+    // ⛔ A control that silently does nothing is worse than no control, so it is
+    // disabled and says why, rather than being removed: Jacob wants it, and deleting
+    // it would erase the intent (2026-08-29, "resistbot is actually kind of great and
+    // we should just follow through soon"). Wire the builder and drop these lines.
+    try {
+      const mode = document.getElementById('msgMode');
+      if (mode) {
+        [...mode.options].forEach((o) => {
+          if (/resistbot/i.test(o.value || o.textContent)) {
+            o.disabled = true;
+            o.textContent = 'Resistbot — coming soon';
+          }
+        });
+        if (/resistbot/i.test(mode.value || '')) mode.selectedIndex = 0;
+        mode.title = 'Resistbot mode is not wired yet — the payload is the same either way.';
+      }
+    } catch (_e) {}
+  }
+
+  function codedeskRestructureForEmbed(){
+    const stepper = document.getElementById('stepper');
+    if (!stepper) return;
+
+    const mechCard  = stepper.querySelector('.step-card[data-step="mechanicals"]');
+    const capCard   = stepper.querySelector('.step-card[data-step="caption"]');
+    const mechPanel = mechCard && mechCard.querySelector('[data-step-panel]');
+
+    // Caption's fields move into the Mechanicals panel but stay outside
+    // #detailsPanel, which renderTypeForm empties and rebuilds on every type
+    // change — inside it they would vanish the first time someone picked WiFi.
+    const headline = document.getElementById('campaign');
+    if (capCard && mechPanel && headline) {
+      // Rebuilt in the markup buildField() generates — div.fldRow > label.fldLbl
+      // + .fldInp — so the caption matches the URL field by construction rather
+      // than by a stylesheet patch chasing it. Its original markup is Tailwind
+      // utility classes and a .sr-only span, which lays out differently inside
+      // this panel: the span is absolutely positioned, so the field landed in
+      // the narrow label column of the panel's two-column field grid.
+      const row = document.createElement('div');
+      row.id = 'embedCaptionGroup';
+      row.className = 'fldRow';
+
+      const label = document.createElement('label');
+      label.className = 'fldLbl';
+      label.setAttribute('for', 'campaign');
+      label.textContent = 'Caption';
+
+      headline.className = 'fldInp';
+      headline.rows = 1;
+
+      row.appendChild(label);
+      row.appendChild(headline);
+      mechPanel.appendChild(row);
+
+      // The card itself is hidden in CSS, not removed: that takes the drawer
+      // out of the stepper — and Body with it, optional and empty and framed a
+      // second box asking for something nobody came here to write — while
+      // leaving #captionBody in the document, because render() reads
+      // val('captionBody') and a field that still exists cannot surprise it.
+    }
+
+    if (mechCard) {
+      stepper.insertBefore(mechCard, stepper.firstChild);
+
+      // "Mechanicals" is a printing term for the production artwork. Framed,
+      // this drawer holds the URL and the caption — the content, not the
+      // artwork — so the label was describing the wrong thing. Only the label
+      // changes: data-step stays "mechanicals", which every rule and query in
+      // the codebase keys off.
+      const mechToggle = mechCard.querySelector('[data-step-toggle]');
+      if (mechToggle) mechToggle.textContent = 'Code';
+    }
+
+    // The fields are already on the page by now; later type changes rebuild them,
+    // so the regrouping has to run again each time renderTypeForm does.
+    codedeskGroupAdvancedFields();
+
+    if (typeof window.renderTypeForm === 'function' && !window.__CODEDESK_EMBED_RTF_WRAPPED__) {
+      window.__CODEDESK_EMBED_RTF_WRAPPED__ = true;
+      const original = window.renderTypeForm;
+      window.renderTypeForm = function(){
+        const out = original.apply(this, arguments);
+        try { codedeskGroupAdvancedFields(); } catch (e) {
+          console.warn('EMBED advanced grouping failed', e);
+        }
+        return out;
+      };
+    }
+  }
+
   function boot(){
     console.log('🚀 boot() fired', { readyState: document.readyState });
 
@@ -1263,6 +1617,55 @@ window.codedeskSyncFileRoomNow = async function codedeskSyncFileRoomNow(reason){
 
         // Disable beforeunload warning (no working file to lose)
         window.__CODEDESK_EMBED_NO_WARN__ = true;
+
+        // What the frame hides — the header, the filename prompt, the Caption
+        // card — is done in the stylesheet, under body.codedesk-embed-mode.
+        // Only the DOM moves that CSS genuinely cannot express live here.
+        //
+        // The type selector moves rather than goes. Its home is the Code drawer:
+        // #detailsPanel, where the type-specific fields render, is already
+        // inside it, so the control had been separated from its own fields. It
+        // sits in the header row rather than the panel, so the range of types
+        // stays visible without opening anything — the pattern Design's font
+        // select already follows.
+        // Rebuilt as a pill, matching #fontPill in Design exactly: a .ecc-pill
+        // group wrapping an sr-only label and the select. The pill is the part
+        // that carries the look and the open-only visibility; .topctl--chev
+        // alone would not, because it draws its chevron with ::after and a
+        // <select> does not render pseudo-elements.
+        const typeSelect = document.getElementById('qrType');
+        const mechHeader = document.querySelector(
+          '#stepper .step-card[data-step="mechanicals"] .step-header-wrap');
+        if (typeSelect && mechHeader) {
+          const oldWrap = typeSelect.closest('label');
+
+          const pill = document.createElement('div');
+          pill.id = 'typePill';
+          pill.className = 'ecc-pill';
+          pill.setAttribute('role', 'group');
+          pill.setAttribute('aria-label', 'Code type');
+
+          const srLabel = document.createElement('label');
+          srLabel.className = 'text-sm sr-only';
+          srLabel.setAttribute('for', 'qrType');
+          srLabel.textContent = 'Code type';
+
+          // .topctl only — deliberately NOT .topctl--chev. That class draws its
+          // chevron with ::after, and a <select> renders pseudo-elements
+          // inconsistently: here it painted one on top of the background-image
+          // chevron, giving two arrows and overlapping text. One chevron, drawn
+          // the one way a select reliably supports.
+          typeSelect.classList.add('topctl', 'text-sm');
+          pill.appendChild(srLabel);
+          pill.appendChild(typeSelect);
+          mechHeader.insertBefore(pill, mechHeader.querySelector('#eccPill'));
+
+          if (oldWrap && oldWrap.parentNode) oldWrap.parentNode.removeChild(oldWrap);
+        }
+
+        codedeskRestructureForEmbed();
+
+        codedeskApplyEmbedLandingState();
       } catch (embedUiErr) {
         console.warn('EMBED MODE UI setup error:', embedUiErr);
       }
@@ -1480,7 +1883,11 @@ function buildText(){
 
         // If empty, default to easter egg asset
         const rawTrim = String(raw || "").trim();
-        if (!rawTrim) return "https://ascend.jacobhenderson.studio/codedesk/assets/love.html";
+        if (!rawTrim) {
+          // Embed: the easter egg (qr_app-bootstrapper.js). Elsewhere, unchanged.
+          if (window.CODEDESK_EMBED_MODE === true) return window.CODEDESK_EMBED_BLANK_ADDRESS;
+          return "https://ascend.jacobhenderson.studio/codedesk/assets/love.html";
+        }
 
         // read optional utm fields (support common variants)
         const s = (val("utmSource")   || val("utm_source")   || "").trim();
@@ -1490,24 +1897,20 @@ function buildText(){
         // If nothing extra was entered, return as-is
         if (!s && !m && !c) return rawTrim;
 
-        // ⛔ UTM IS FOR http(s) ONLY, AND THE OLD CODE CORRUPTED EVERYTHING ELSE.
-        // `new URL()` parses an `sms:`/`mailto:`/`tel:`/`geo:` URI perfectly well, so
-        // the try-branch below did NOT throw — it re-encoded the query and appended the
-        // param, which on an SMS code means the body arrives with `+` where its spaces
-        // were and `&utm_source=…` inside the message. Measured 2026-08-29:
+        // ⛔ UTM IS FOR http(s) ONLY. `new URL()` parses `sms:`/`mailto:`/`tel:` fine,
+        // so the try-branch below did NOT throw on them — it re-encoded the query and
+        // appended the param, and an SMS code came out with `+` where its spaces were
+        // and `&utm_source=…` inside the message body. Measured 2026-08-29:
         //   in   sms:+18773351917?body=Hi%20-%20about…
         //   out  sms:+18773351917?body=Hi+-+about…&utm_source=yardsign
-        // ⭐ There is nowhere to put a campaign tag on a non-web scheme — an SMS code's
-        // only attribution channel is the body text the sender can see. So the tag is
-        // DROPPED rather than smuggled into the payload, and it says so: silently
-        // ignoring would be a quieter version of the same bug.
+        // ⭐ A non-web scheme has nowhere to carry a campaign tag, so the tag is
+        // DROPPED — and it SAYS SO, because silently ignoring is a quieter version of
+        // the same bug. http/https are untouched, and so is a relative path.
         const scheme = (rawTrim.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/) || [,''])[1].toLowerCase();
         if (scheme && scheme !== 'http' && scheme !== 'https') {
           const note = `UTM tags are ignored on a "${scheme}:" code — there is no web query to carry them. `
                      + `Put the placement in the message text instead.`;
           console.warn('[codedesk] ⛔ ' + note, { payload: rawTrim });
-          // Mark the fields the operator filled, so this is visible in the form and not
-          // only in a console nobody has open.
           try {
             ['utmSource','utm_source','utmMedium','utm_medium','utmCampaign','utm_campaign']
               .forEach(function(id){
@@ -1594,16 +1997,16 @@ function buildText(){
       }
       case "Message": {
         // ⛔ `?body=`, NOT `?&body=`. RFC 5724 is `sms:<number>?body=<text>`; the stray
-        // ampersand made the whole thing a malformed query, and a pasted URI in the
-        // number field turned into `sms:N?body=A?&body=B` — two bodies, and the phone
-        // takes the last one. That is the "it still says Hello" report, 2026-08-29.
-        // ⛔ NO PLACEHOLDER FALLBACKS. `|| "5551234567"` and `|| "Hello"` produced a
-        // WORKING QR for an EMPTY form — a code that scans, addresses a stranger's
+        // ampersand made the query malformed, and a URI pasted into the number field
+        // came out as `sms:N?body=A?&body=B` — two bodies, and the phone takes the
+        // last. That is the "it still says Hello" report (Jacob, 2026-08-29).
+        // ⛔ NO PLACEHOLDER FALLBACKS. `|| "5551234567"` and `|| "Hello"` meant an
+        // EMPTY FORM produced a WORKING QR — one that scans, addresses a stranger's
         // number and says Hello. A blank field must yield a blank payload so the
-        // preview is visibly empty, not plausibly wrong.
-        // ⭐ Same construction as buildText()'s SMS case in qr_ui_toolkit.js, which
-        // was already right; this one is the live path because the manifest's type is
-        // "Message", so the correct twin was never reached. Keep them identical.
+        // preview is visibly empty rather than plausibly wrong.
+        // ⭐ buildText()'s "SMS" case in qr_ui_toolkit.js already does this correctly,
+        // but the manifest's type is "Message", so that twin is never reached. If you
+        // change one, change both.
         const num = String(val("smsNumber") || "").trim().replace(/[^\d+]/g, "");
         const txt = String(val("smsText") || "").trim();
         if (!num) return "";

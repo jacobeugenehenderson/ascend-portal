@@ -7,6 +7,8 @@ console.log('[qr_ui_toolkit.js] SCRIPT LOADING... (v2024-DEBUG)');
 // =====================================================
 if (typeof window.buildText !== 'function') {
   window.buildText = function buildText() {
+    // Host mode (codedesk-host.js): the host's address, verbatim — never computed, never altered.
+    if (typeof window.CODEDESK_HOST_ADDRESS === 'string') return window.CODEDESK_HOST_ADDRESS;
     try {
       const sel = document.getElementById('qrType');
       const t = sel ? String(sel.value || '') : '';
@@ -984,8 +986,43 @@ function getTypeFields(type){
   // The bootstrapper will call renderTypeForm after window.manifest is ready.
   window.renderTypeForm = renderTypeForm;
 
+  // --- Swatch <-> hex, for every colour pair but the background ------------
+  // renderTypeForm() has always CALLED window.wireColorHexSync, and nothing
+  // ever defined it — so the call was silently a no-op. The background pair has
+  // its own sync (bindColor, above); caption, body, eye ring and eye centre had
+  // none. colorHex() prefers the hex field whenever it holds a value, so once a
+  // preset or a template filled the hex, picking a colour with the swatch did
+  // NOTHING: the stale hex won every render. Jacob hit it trying to change the
+  // eye ring on 2026-11-14 and had to clear the hex field to get his colour.
+  //
+  // Listeners go on in the CAPTURE phase, so the partner is updated before any
+  // render listener reads it, and the event is left to continue — rendering
+  // stays where it was. Wiring is idempotent: safe to call on every form build.
+  window.wireColorHexSync = function wireColorHexSync(){
+    const PAIRS = ['captionColor', 'bodyColor', 'eyeRingColor', 'eyeCenterColor'];
+    const HEX6  = /^#?[0-9a-f]{6}$/i;
+    PAIRS.forEach(function(id){
+      const sw = document.getElementById(id);
+      const hx = document.getElementById(id + 'Hex');
+      if (!sw || !hx || sw.__hexSyncWired) return;
+      sw.__hexSyncWired = true;
+      const fromSwatch = function(){ hx.value = String(sw.value || '').toUpperCase(); };
+      const fromHex = function(){
+        const v = String(hx.value || '').trim();
+        if (HEX6.test(v)) sw.value = (v[0] === '#' ? v : '#' + v).toLowerCase();
+      };
+      sw.addEventListener('input',  fromSwatch, true);
+      sw.addEventListener('change', fromSwatch, true);
+      hx.addEventListener('input',  fromHex,    true);
+      hx.addEventListener('change', fromHex,    true);
+    });
+  };
+  try { window.wireColorHexSync(); } catch (e) {}
+
 // --- Build QR "text" for each Type (simple, pragmatic encoders for preview) ---
 function buildText(){
+    // Host mode (codedesk-host.js): the host's address, verbatim — never computed, never altered (no UTM).
+    if (typeof window.CODEDESK_HOST_ADDRESS === 'string') return window.CODEDESK_HOST_ADDRESS;
     const _typeSel = document.getElementById('qrType');
     const t = _typeSel ? (_typeSel.value || '') : '';
     switch(t){
@@ -1002,7 +1039,11 @@ function buildText(){
 
         // If empty, export empty (no placeholder payloads)
         const rawTrim = String(raw || "").trim();
-        if (!rawTrim) return "https://jacobhenderson.studio";
+        if (!rawTrim) {
+          // Embed: the easter egg (qr_app-bootstrapper.js). Elsewhere, unchanged.
+          if (window.CODEDESK_EMBED_MODE === true) return window.CODEDESK_EMBED_BLANK_ADDRESS;
+          return "https://jacobhenderson.studio";
+        }
 
         // read optional utm fields (support common variants)
         const s = (val("utmSource")   || val("utm_source")   || "").trim();
@@ -1326,10 +1367,25 @@ window.__okqr_park_handler__ = function (e) {
                 || card;
 
     const preferSmooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    header.scrollIntoView({
-      block: 'start',
-      behavior: preferSmooth ? 'smooth' : 'auto'
-    });
+    const behavior = preferSmooth ? 'smooth' : 'auto';
+    // FRAMED: scroll our own window only. scrollIntoView() also scrolls every
+    // ancestor frame, cross-origin included, so in a frame it dragged the host
+    // page ~300px every time a drawer opened — including the one embed mode
+    // opens on boot. The (max-width: 1279px) test above is always true in a
+    // 1000px frame, which is why it fired there at all. window.scrollTo moves
+    // this document and nothing outside it; unframed, behaviour is unchanged.
+    // Framed, the preview is also pinned at the top of the frame
+    // (styles/theme.css, embed mode), so the header parks just BELOW it,
+    // measured off the preview itself. scrollTo ignores scroll-margin, and
+    // --park-offset is tuned for a tall phone: in the site's 665px frame it
+    // works out to 0 and parked the drawer under the code it was designing.
+    if (window.self !== window.top) {
+      const pinned = document.querySelector('main > .stage-stick');
+      const under = pinned ? pinned.getBoundingClientRect().height + 8 : 0;
+      window.scrollTo({ top: header.getBoundingClientRect().top + window.scrollY - under, behavior });
+    } else {
+      header.scrollIntoView({ block: 'start', behavior });
+    }
   }, 0);
 };
 
