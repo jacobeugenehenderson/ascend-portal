@@ -1,0 +1,176 @@
+/* ============================================================================
+   NORDSON 3D MODEL SOURCING — a contact sheet and shopping list
+   ----------------------------------------------------------------------------
+   Styles only through /css/tokens.css: no colour, font size, family or
+   duration is typed here. The spot ink is Nordson's (--spot-nordson), set
+   once on the body as --spot.
+   ========================================================================= */
+
+/* ---- 1. ground ----------------------------------------------------------- */
+
+*,
+*::before,
+*::after { box-sizing: border-box; min-width: 0; }
+
+html { scroll-padding-top: var(--s5); }
+[hidden] { display: none; }
+
+body {
+  margin: 0;
+  padding-bottom: var(--s10);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  overflow-x: clip;
+  --spot: var(--spot-nordson);
+}
+
+a { color: inherit; text-decoration-color: var(--spot); text-underline-offset: 0.18em; }
+a:hover { color: var(--spot); }
+img { display: block; max-width: 100%; }
+
+.wrap { max-width: var(--page-max); margin: 0 auto; padding: 0 var(--edge); }
+
+h1, h2, h3 { font-family: var(--font-display); font-weight: 700; line-height: var(--lh-tight); margin: 0; }
+h1 { font-size: clamp(var(--fs-h2), 4vw, var(--fs-mark)); letter-spacing: var(--tr-name); max-width: 22ch; }
+h2 { font-size: var(--fs-h2); }
+h3 { font-size: var(--fs-small); text-transform: uppercase; letter-spacing: var(--tr-label); color: var(--ink-soft); }
+
+:focus-visible { outline: 2px solid var(--spot); outline-offset: 2px; }
+
+/* ---- 2. masthead --------------------------------------------------------- */
+
+.mast { border-top: var(--s2) solid var(--spot); padding: var(--s6) 0 var(--s5); }
+.mast .wrap { position: relative; }
+.crumbs { font-family: var(--font-display); font-size: var(--fs-fine); color: var(--ink-soft); margin: 0 0 var(--s5); }
+
+.ground, .btn {
+  min-height: var(--tap); padding: 0 var(--s4);
+  display: inline-flex; align-items: center;
+  font: inherit; font-family: var(--font-display); font-size: var(--fs-fine);
+  color: var(--ink); background: transparent; border: 1px solid var(--rule-firm);
+  text-decoration: none; cursor: pointer;
+}
+.ground { position: absolute; top: 0; right: var(--edge); }
+.ground:hover, .btn:hover { border-color: var(--spot); color: var(--ink); }
+
+/* ---- 3. at a glance ------------------------------------------------------ */
+
+.glance { padding: var(--s3) 0 var(--s7); border-bottom: 1px solid var(--rule); }
+.mosaic { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: var(--s4); }
+
+.tile {
+  display: flex; flex-direction: column; gap: var(--s2);
+  padding: var(--s3); background: var(--paper-raised); border: 1px solid var(--rule);
+  color: inherit; text-decoration: none;
+}
+.tile:hover { border-color: var(--spot); color: inherit; }
+.tile-h { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); font-family: var(--font-display); font-weight: 700; font-size: var(--fs-small); line-height: var(--lh-snug); }
+.tile-p { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tile-c { font-family: var(--font-display); font-size: var(--fs-fine); color: var(--ink-soft); line-height: var(--lh-snug); }
+
+.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); aspect-ratio: 16 / 10; gap: var(--s1); }
+.th { background: var(--ink-on-dark-art); overflow: hidden; }
+.th img { width: 100%; height: 100%; object-fit: contain; }
+.th:first-child { grid-column: span 2; grid-row: span 2; }
+.thumbs.flat { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-template-rows: 1fr; }
+.thumbs.flat .th { grid-column: auto; grid-row: auto; }
+.th.more, .th.none { display: grid; place-items: center; text-align: center; font-family: var(--font-display); font-size: var(--fs-fine); color: var(--ink-on-art-soft); }
+.th.none { background: var(--paper-sunk); color: var(--ink-faint); }
+.th.got { position: relative; }
+.th.got::after {
+  content: "Bought"; position: absolute; left: var(--s1); bottom: var(--s1);
+  padding: 0 var(--s1); background: var(--ink); color: var(--paper);
+  font-family: var(--font-display); font-size: var(--fs-label); font-weight: 700;
+  text-transform: uppercase; letter-spacing: var(--tr-label);
+}
+
+/* ---- 4. sections --------------------------------------------------------- */
+
+.band { padding: var(--s7) 0; border-bottom: 1px solid var(--rule); }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s2) var(--s4); margin-bottom: var(--s2); }
+.sum { font-family: var(--font-display); font-size: var(--fs-small); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.lede { max-width: var(--measure); margin: 0 0 var(--s5); color: var(--ink-soft); }
+
+.group { margin-top: var(--s6); }
+.group > h3 { margin-bottom: var(--s3); padding-bottom: var(--s2); border-bottom: 1px solid var(--rule); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--s4); align-items: start; }
+
+/* ---- 5. cards ------------------------------------------------------------ */
+
+.card { display: flex; flex-direction: column; height: 100%; background: var(--paper-raised); border: 1px solid var(--rule); }
+.card.on { border-color: var(--spot); box-shadow: inset 0 0 0 1px var(--spot); }
+.card.got { border-color: var(--rule-firm); }
+
+.ph { aspect-ratio: 16 / 10; background: var(--ink-on-dark-art); }
+.ph img { width: 100%; height: 100%; object-fit: contain; }
+.ph.none { display: grid; place-items: center; padding: var(--s4); text-align: center; color: var(--ink-on-art-soft); font-family: var(--font-display); font-size: var(--fs-fine); }
+
+.body { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s3) var(--s3) var(--s2); flex: 1; }
+.t { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-small); line-height: var(--lh-snug); }
+.t a { text-decoration: none; }
+.by { font-size: var(--fs-fine); color: var(--ink-soft); }
+.pid { font-family: var(--font-mono); font-size: var(--fs-label); color: var(--ink-soft); overflow-wrap: anywhere; }
+.note { font-size: var(--fs-fine); line-height: var(--lh-snug); margin-top: var(--s1); }
+.fmt { font-size: var(--fs-fine); line-height: var(--lh-snug); color: var(--ink-soft); }
+.unv { font-size: var(--fs-label); font-family: var(--font-display); color: var(--spot-nordson3); text-transform: uppercase; letter-spacing: var(--tr-label); }
+
+.meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 var(--s3); margin-top: auto; padding-top: var(--s2); }
+.pick { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); cursor: pointer; }
+.pick input { width: var(--s5); height: var(--s5); margin: 0; accent-color: var(--spot); cursor: pointer; }
+.pick.off { cursor: default; }
+.pick.got { cursor: default; font-family: var(--font-display); font-size: var(--fs-fine); font-weight: 700; }
+.pick.got::before { content: "✓"; color: var(--spot); }
+.price { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-small); white-space: nowrap; }
+.was { font-weight: 400; color: var(--ink-faint); text-decoration: line-through; margin-left: var(--s1); }
+.lic { font-family: var(--font-display); font-size: var(--fs-fine); white-space: nowrap; }
+.lic::before { content: ""; display: inline-block; width: var(--s2); height: var(--s2); margin-right: var(--s1); border-radius: 50%; background: currentColor; vertical-align: 0.05em; }
+.lic-c { color: var(--spot-ward); }
+.lic-o { color: var(--spot-scale); }
+.lic-e { color: var(--spot-nordson3); }
+.lic-b { color: var(--ink-soft); }
+
+/* ---- 6. shopping list ---------------------------------------------------- */
+
+.scroll { overflow-x: auto; margin-top: var(--s4); }
+.buy { width: 100%; border-collapse: collapse; font-size: var(--fs-fine); }
+.buy th { text-align: left; font-family: var(--font-display); font-weight: 700; color: var(--ink-soft); border-bottom: 1px solid var(--rule-firm); padding: var(--s2) var(--s3) var(--s2) 0; }
+.buy td { border-bottom: 1px solid var(--rule); padding: var(--s2) var(--s3) var(--s2) 0; vertical-align: top; }
+.buy .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.buy .id { font-family: var(--font-mono); font-size: var(--fs-label); overflow-wrap: anywhere; }
+.buy .sec { color: var(--ink-soft); }
+.buy tfoot td { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-small); border-bottom: 0; padding-top: var(--s3); }
+.fine { font-size: var(--fs-fine); color: var(--ink-soft); max-width: var(--measure); margin: var(--s5) 0 0; }
+
+/* ---- 7. running total ---------------------------------------------------- */
+
+.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--paper-raised); border-top: 1px solid var(--rule-firm); }
+.bar .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s2) var(--s4); padding-top: var(--s2); padding-bottom: var(--s2); }
+.tally { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lead); font-variant-numeric: tabular-nums; }
+.tally span { font-weight: 400; font-size: var(--fs-fine); color: var(--ink-soft); margin-left: var(--s2); }
+.acts { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+
+/* ---- 8. narrow and print ------------------------------------------------- */
+
+@media (max-width: 600px) {
+  .ground { position: static; margin-bottom: var(--s4); }
+  .acts .btn[href="#glance"] { display: none; }
+  .bar .wrap { flex-wrap: nowrap; gap: var(--s2); }
+  .tally { font-size: var(--fs-small); white-space: nowrap; }
+  .tally span { display: none; }
+  .acts { flex-wrap: nowrap; }
+  .acts .btn { padding: 0 var(--s3); white-space: nowrap; }
+  .buy thead { display: none; }
+  .buy tr { display: grid; padding: var(--s2) 0; border-bottom: 1px solid var(--rule); }
+  .buy td { display: flex; justify-content: space-between; gap: var(--s3); border: 0; padding: var(--s1) 0; text-align: right; }
+  .buy td::before { content: attr(data-l); color: var(--ink-soft); text-align: left; flex: none; }
+  .buy tfoot td { display: block; }
+}
+
+@media print {
+  .bar, .ground { display: none; }
+  body { padding-bottom: 0; }
+  .card, .tile { break-inside: avoid; }
+}

@@ -68,3 +68,6 @@ library/library-assets.json                  # library.js:1170, fetched only whe
 library/og-image.png                         # share-card image (library/index.html:12,19)
 library/thumbs/*.webp                        # grid thumbs (library.js:3659, artstart.js:3383); .png/.svg in that folder are never loaded
 library/thumbs-lg/*.webp                     # modal previews (library.js:3659, artstart.js:3413); .png/.svg never loaded
+
+# --- Nordson 3D model shopping list (unlisted; noindex; opens without sign-in) -----
+nordson-models/                              # running wish list and purchase archive for Nordson's 3D models; linked from nowhere, shared by URL (Jacob, 2026-12-02)

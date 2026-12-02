@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Nordson 3D Model Sourcing</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/DVD_ROM.svg">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="models.css">
+  <script>
+    /* The site's own theme stamp (index.html): the viewer's choice of ground,
+       read before first paint so the wrong one never flashes. */
+    (function () {
+      try {
+        var s = localStorage.getItem('jhs-stock');
+        if (s === 'dark' || s === 'light') document.documentElement.setAttribute('data-theme', s);
+      } catch (e) {}
+    }());
+  </script>
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap">
+      <p class="crumbs"><a href="/">Ascend</a> <span aria-hidden="true">/</span> Nordson</p>
+      <button class="ground" type="button" id="ground">Ground</button>
+      <h1>3D models for the Nordson industries gallery</h1>
+    </div>
+  </header>
+
+  <section class="glance" id="glance" aria-label="At a glance">
+    <div class="wrap">
+      <div class="mosaic" id="mosaic"></div>
+    </div>
+  </section>
+
+  <main id="sections"></main>
+
+  <section class="band" id="list">
+    <div class="wrap">
+      <div class="head"><h2>Shopping list</h2></div>
+      <div class="scroll">
+        <table class="buy">
+          <thead><tr><th>Section</th><th>Item</th><th>Store</th><th>Product ID</th><th class="n">Price</th></tr></thead>
+          <tbody id="buyrows"></tbody>
+          <tfoot><tr><td colspan="4" id="buylabel">Total</td><td class="n" id="buytotal"></td></tr></tfoot>
+        </table>
+      </div>
+      <p class="fine">Prices in US dollars before tax, as listed on 2 December 2026; euro prices and subscriptions are added as written. Every item with a tick box is licensed for commercial video; “Editorial only” listings are shown for reference. Preview images belong to their artists and link to their listings: <a href="mailto:jacob@jacobhenderson.studio">write to the studio</a> to have one removed.</p>
+    </div>
+  </section>
+
+  <section class="band" id="bought" hidden>
+    <div class="wrap">
+      <div class="head"><h2>Bought</h2></div>
+      <div class="scroll">
+        <table class="buy">
+          <thead><tr><th>Date</th><th>Item</th><th>Store</th><th>Product ID</th><th>Order</th><th class="n">Paid</th></tr></thead>
+          <tbody id="gotrows"></tbody>
+          <tfoot><tr><td colspan="5" id="gotlabel">Spent</td><td class="n" id="gottotal"></td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <div class="bar" id="bar">
+    <div class="wrap">
+      <p class="tally" id="tally"></p>
+      <p class="acts">
+        <a class="btn" href="#glance">Overview</a>
+        <a class="btn" href="#list">Shopping list</a>
+        <button class="btn" type="button" id="share">Copy link</button>
+      </p>
+    </div>
+  </div>
+
+  <script src="models.js"></script>
+</body>
+</html>

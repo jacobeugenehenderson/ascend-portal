@@ -1,0 +1,246 @@
+/* ============================================================================
+   TOKENS — jacobhenderson.studio
+   ----------------------------------------------------------------------------
+   The palette is press ink on paper.
+
+   Light theme is the sheet: uncoated warm stock, registration black, process
+   inks. Dark theme is the plate: the same inks lit from behind rather than
+   printed, so the metaphor inverts instead of the colours merely flipping.
+
+   Nothing outside this file defines a colour, a size, or a family. Components
+   style through these tokens only — a palette change is one file.
+   ========================================================================= */
+
+:root {
+  /* ---- ground & ink ------------------------------------------------------ */
+  --paper:        #E7E4DD;   /* uncoated stock                */
+  --paper-raised: #F1EFE9;   /* a second, lighter sheet       */
+  --paper-sunk:   #DBD7CE;   /* recessed wells, slugs         */
+  --ink:          #1A1A19;   /* registration black            */
+  --ink-soft:     #4A4845;
+  --ink-faint:    #8B877D;
+  --rule:         #C9C4BA;
+  --rule-firm:    #ABA599;
+
+  /* ---- ink that sits on art ----------------------------------------------
+     Declared once and DELIBERATELY not repeated in either theme block, so it
+     stays dark on the plate as well as on the sheet. Everything else here
+     flips because it sits on the page; this sits on a photograph, and a
+     photograph does not know the theme changed. Nordson's reveal is the case
+     that needs it — its copy always lands on the artwork's own pale field, so
+     pale ink would vanish exactly where the writing matters.
+     Add to this only for type over fixed art. Anything over the page uses
+     --ink and gets both themes free.                                        */
+  --ink-on-art:      #1A1A19;
+  --ink-on-art-soft: #4A4845;
+  /* The same rule for art that is dark (a hall, a blueprint): pale ink that does
+     not flip either. The fade's bar switches to it per layer (data-tone). */
+  --ink-on-dark-art: #F2F0EA;
+  /* A wash to lay under type where the art leaves it nowhere quiet to sit. Also
+     fixed across themes, and near-opaque on purpose: a faint scrim that still
+     lets the picture through is the version that fails, because the letterforms
+     fight the detail underneath. Narrow widths only — see §13.               */
+  --paper-on-art:    #E4E2DCF2;
+
+  /* ---- process inks ------------------------------------------------------
+     Used for the plate registration treatment and for structural marks.
+     These are the four plates, not decoration.                              */
+  --process-c: #00A0DA;
+  --process-m: #E5007E;
+  --process-y: #F5D400;
+
+  /* ---- spot inks, one per piece ------------------------------------------ */
+  --spot-westelm:  #B5673A;  /* terracotta                    */
+  --spot-nordson:  #007AC9;  /* Nordson brand blue            */
+  --spot-nordson2: #0039AC;  /* reserved: Nordson deep blue   */
+  --spot-nordson3: #F0AB00;  /* reserved: Nordson gold        */
+  --spot-ward:     #5E8A3A;  /* treelawn green                */
+  --spot-picture:  #B08A1F;  /* gold                          */
+  --spot-scale:    #0E7C8C;  /* cyan, from the app's accent   */
+  --spot-wlvx:     #4A3FA8;
+  --spot-pbg:      #C8386F;  /* magenta                       */
+
+  /* ---- wireframe fills --------------------------------------------------
+     Flat stand-ins so structure reads before any art exists. Distinct enough
+     to tell apart, quiet enough to never pass for design.                    */
+
+  /* ---- graph paper ------------------------------------------------------
+     A ground under a figure, never a page background — a full-page grid was
+     the SaaS wallpaper this site dropped. Under a drawing it is a drafting
+     sheet.                                                                  */
+  --graph-bg:    #C6CACC;   /* the sheet itself — neutral grey, not paper */
+  --graph-minor: #B2B8BB;
+  --graph-major: #949CA1;
+  --graph-cell:       0.75rem;   /* minor rule */
+  --graph-major-cell: 3.75rem;   /* every fifth */
+
+  /* ---- how the plates mix ----------------------------------------------- */
+  --plate-blend: multiply;   /* subtractive: ink absorbs light */
+  --grain-opacity: 0.055;
+
+  /* ---- type -------------------------------------------------------------
+     System stacks by necessity — a linked webfont would fail silently
+     against the CSP, and a face embedded as a data URI would cost more than
+     it returns here. Helvetica Neue is the press face anyway.               */
+  --font-display: "Helvetica Neue", Helvetica, "Arial Black", Arial, sans-serif;
+  --font-body:    Charter, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-mono:    "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --fs-label: 0.6875rem;
+  --fs-fine:  0.8125rem;
+  --fs-small: 0.9375rem;
+  --fs-body:  1.0625rem;
+  --fs-lead:  1.3125rem;
+  --fs-h3:    1.375rem;
+  --fs-h2:    1.875rem;
+  --fs-name:  clamp(2.75rem, 13.5vw, 11rem);
+  --fs-mark:  clamp(2rem, 7vw, 3.75rem);   /* section plate mark */
+
+  --lh-tight: 1.06;
+  --lh-snug:  1.28;
+  --lh-body:  1.62;
+
+  --tr-label: 0.14em;   /* uppercase mono needs air           */
+  --tr-name:  -0.035em; /* enormous type needs the reverse    */
+
+  /* ---- space ------------------------------------------------------------ */
+  --s1: 0.25rem;  --s2: 0.5rem;   --s3: 0.75rem;  --s4: 1rem;
+  --s5: 1.5rem;   --s6: 2rem;     --s7: 3rem;     --s8: 4rem;
+  --s9: 6rem;     --s10: 9rem;
+
+  /* The smallest a finger can reliably hit (WCAG 2.5.8). Deliberately NOT on
+     the spacing scale: it is a floor set by a hand, not a step in a rhythm,
+     and rounding it to --s6 would make it 32px on a phone. Grow a small
+     control's HIT AREA to this, never its painted box — a two-character link
+     with 14px of padding is no longer a two-character link. */
+  --tap: 44px;
+
+  /* ---- layout ----------------------------------------------------------- */
+  --measure: 68ch;      /* reading column                     */
+  --page-max: 78rem;
+  /* PrintWorks' card die rounds ONE corner, the front's top-right (build_master.jsx:
+     "ONE rounded corner … Front = top-right"), at 1 in on a 5.5 × 8.5 in card. Here it's
+     1 in + 1 px of the 131 dpi render, as fractions of the image (718 × 1111 px, inset
+     1 px from trim), so the clip falls just inside the die's 0.25 pt magenta stroke,
+     which is baked into the export and would otherwise show. 1/131 in ≈ 0.3 px on screen.
+     Bucket's challenge, 2026-11-15: the first version rounded all four corners. */
+  --card-corner: 18.38% 11.88%;
+  --rail: 10.5rem;      /* marginalia column                  */
+  /* Provincetown's shelf. Covers are sized by height so the formats that
+     differ read as different widths rather than as ragged mistakes; the floor
+     is what keeps two per row on a phone, the ceiling what keeps four on the
+     page. */
+  --shelf-cover: clamp(13rem, 24vw, 22rem);
+  --gutter: 2rem;
+  --edge: 1.5rem;       /* page inset; registration marks sit in it */
+
+  /* ---- motion ----------------------------------------------------------- */
+  --ease-ink: cubic-bezier(0.33, 0.02, 0.16, 1);
+  --dur-register: 1500ms;
+  --dur-quick: 220ms;
+}
+
+/* ============================================================================
+   DARK — the plate, lit from behind.
+   Inks stay saturated and switch to an additive blend, so overlaps brighten
+   the way transmitted light does rather than muddying toward black.
+   ========================================================================= */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper:        #191918;
+    --paper-raised: #22221F;
+    --paper-sunk:   #121211;
+    --ink:          #E7E4DD;
+    --ink-soft:     #B0ABA0;
+    --ink-faint:    #7E7A71;
+    --rule:         #33332F;
+    --rule-firm:    #4B4A45;
+
+    --process-c: #22B8EE;
+    --process-m: #FF3D97;
+    --process-y: #FFE22E;
+
+    --spot-westelm:  #D2814F;
+    --spot-nordson:  #3FA3E0;
+    --spot-nordson2: #4A6FD8;
+    --spot-nordson3: #FFC02E;
+    --spot-ward:     #85B356;
+    --spot-picture:  #DCB03A;
+    --spot-scale:    #3FB0BE;
+    --spot-wlvx:     #9A90E8;
+    --spot-pbg:      #E86494;
+
+    --graph-bg:    #2A2E30;
+    --graph-minor: #373C3F;
+    --graph-major: #474E52;
+    --plate-blend: screen;
+    --grain-opacity: 0.08;
+  }
+}
+
+/* The viewer's toggle must win over the OS preference in both directions,
+   so both explicit states are declared. */
+
+:root[data-theme="dark"] {
+  --paper:        #191918;
+  --paper-raised: #22221F;
+  --paper-sunk:   #121211;
+  --ink:          #E7E4DD;
+  --ink-soft:     #B0ABA0;
+  --ink-faint:    #7E7A71;
+  --rule:         #33332F;
+  --rule-firm:    #4B4A45;
+
+  --process-c: #22B8EE;
+  --process-m: #FF3D97;
+  --process-y: #FFE22E;
+
+  --spot-westelm:  #D2814F;
+  --spot-nordson:  #3FA3E0;
+  --spot-nordson2: #4A6FD8;
+  --spot-nordson3: #FFC02E;
+  --spot-ward:     #85B356;
+  --spot-picture:  #DCB03A;
+  --spot-scale:    #3FB0BE;
+  --spot-wlvx:     #9A90E8;
+  --spot-pbg:      #E86494;
+
+  --graph-bg:    #2A2E30;
+  --graph-minor: #373C3F;
+  --graph-major: #474E52;
+
+  --plate-blend: screen;
+  --grain-opacity: 0.08;
+}
+
+:root[data-theme="light"] {
+  --paper:        #E7E4DD;
+  --paper-raised: #F1EFE9;
+  --paper-sunk:   #DBD7CE;
+  --ink:          #1A1A19;
+  --ink-soft:     #4A4845;
+  --ink-faint:    #8B877D;
+  --rule:         #C9C4BA;
+  --rule-firm:    #ABA599;
+
+  --process-c: #00A0DA;
+  --process-m: #E5007E;
+  --process-y: #F5D400;
+
+  --spot-westelm:  #B5673A;
+  --spot-nordson:  #007AC9;
+  --spot-nordson2: #0039AC;
+  --spot-nordson3: #F0AB00;
+  --spot-ward:     #5E8A3A;
+  --spot-picture:  #B08A1F;
+  --spot-scale:    #0E7C8C;
+  --spot-wlvx:     #4A3FA8;
+  --spot-pbg:      #C8386F;
+
+  --graph-bg:    #C6CACC;
+  --graph-minor: #B2B8BB;
+  --graph-major: #949CA1;
+  --plate-blend: multiply;
+  --grain-opacity: 0.055;
+}
