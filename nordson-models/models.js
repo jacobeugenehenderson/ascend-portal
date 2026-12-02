@@ -286,8 +286,9 @@
   };
 
   /* ---- the shopping list ------------------------------------------------- */
-  /* The page starts with nothing ticked. Ticks live in the address (?pick=…) so a
-     copied link carries them, and in localStorage so a reload keeps them.     */
+  /* The page starts with nothing ticked. Ticks live in localStorage so a reload
+     keeps them. Only Copy link puts them in an address (?pick=…); a page opened
+     from such a link takes its ticks, then tidies the address bar.            */
 
   var LIC = { c: 'Commercial', o: 'Open', e: 'Editorial only', b: 'In-house' };
   var STORE = 'jhs-nordson-models-list';
@@ -327,7 +328,10 @@
   function take(list) { list.split('.').forEach(function (c) { if (byCode[c] && tickable(byCode[c].x)) picked[c] = 1; }); }
   var q = location.search.match(/[?&]pick=([^&#]*)/), saved = null;
   try { saved = localStorage.getItem(STORE); } catch (e) {}
-  if (q) take(decodeURIComponent(q[1])); else if (saved != null) take(saved);
+  if (q) {
+    take(decodeURIComponent(q[1]));
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+  } else if (saved != null) take(saved);
 
   function pickedCodes() { return ALL.filter(function (e) { return picked[e.x.c]; }).map(function (e) { return e.x.c; }); }
   function sum(items) {
@@ -477,7 +481,6 @@
 
     var list = pickedCodes().join('.');
     try { localStorage.setItem(STORE, list); } catch (e) {}
-    try { history.replaceState(null, '', location.pathname + (list ? '?pick=' + list : '') + location.hash); } catch (e) {}
   }
 
   document.getElementById('sections').addEventListener('change', function (ev) {
