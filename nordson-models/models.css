@@ -151,6 +151,8 @@ h3 { font-size: var(--fs-small); text-transform: uppercase; letter-spacing: var(
 .tally { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lead); font-variant-numeric: tabular-nums; }
 .tally span { font-weight: 400; font-size: var(--fs-fine); color: var(--ink-soft); margin-left: var(--s2); }
 .acts { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.tally .msg { margin-left: 0; }
+.tally .warn { color: var(--ink); font-weight: 700; }
 
 /* ---- 8. narrow and print ------------------------------------------------- */
 
@@ -160,6 +162,8 @@ h3 { font-size: var(--fs-small); text-transform: uppercase; letter-spacing: var(
   .bar .wrap { flex-wrap: nowrap; gap: var(--s2); }
   .tally { font-size: var(--fs-small); white-space: nowrap; }
   .tally span { display: none; }
+  .tally .msg { display: inline; white-space: normal; }
+  .tally:has(.msg) { white-space: normal; }
   .acts { flex-wrap: nowrap; }
   .acts .btn { padding: 0 var(--s3); white-space: nowrap; }
   .buy thead { display: none; }

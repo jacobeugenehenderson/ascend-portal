@@ -1,0 +1,14 @@
+# nordson-picks: the shared tick list behind ascend.jacobhenderson.studio/nordson-models/.
+# Anyone with the page's link can read and change it (Jacob, 2026-12-03).
+# Deploy from this folder: wrangler deploy
+name = "nordson-picks"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "LIST"
+class_name = "PickList"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PickList"]

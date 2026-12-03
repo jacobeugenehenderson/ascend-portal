@@ -286,12 +286,14 @@
   };
 
   /* ---- the shopping list ------------------------------------------------- */
-  /* The page starts with nothing ticked. Ticks live in localStorage so a reload
-     keeps them. Only Copy link puts them in an address (?pick=…); a page opened
-     from such a link takes its ticks, then tidies the address bar.            */
+  /* One shared list: everyone with the link sees the same ticks and can change
+     them. The list lives in the nordson-picks Worker (ascend/portal/workers/);
+     each tick or untick is sent as it happens, and the page re-reads the list
+     every 15 seconds and whenever it comes back into view. If the list can't be
+     reached the page says so and locks the boxes; it never shows a guess.    */
 
   var LIC = { c: 'Commercial', o: 'Open', e: 'Editorial only', b: 'In-house' };
-  var STORE = 'jhs-nordson-models-list';
+  var PICKS = 'https://nordson-picks.jacob-780.workers.dev/picks';
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -324,14 +326,15 @@
     if (!byCode[k]) console.error('BOUGHT: no product has the code "' + k + '"');
   });
 
-  var picked = {};
-  function take(list) { list.split('.').forEach(function (c) { if (byCode[c] && tickable(byCode[c].x)) picked[c] = 1; }); }
-  var q = location.search.match(/[?&]pick=([^&#]*)/), saved = null;
-  try { saved = localStorage.getItem(STORE); } catch (e) {}
-  if (q) {
-    take(decodeURIComponent(q[1]));
+  var picked = {}, ready = false, problem = '', busy = 0;
+  function take(codes) {
+    picked = {};
+    codes.forEach(function (c) { if (byCode[c] && tickable(byCode[c].x)) picked[c] = 1; });
+  }
+  /* old links carried ticks in ?pick=; the shared list replaces them */
+  if (/[?&]pick=/.test(location.search)) {
     try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
-  } else if (saved != null) take(saved);
+  }
 
   function pickedCodes() { return ALL.filter(function (e) { return picked[e.x.c]; }).map(function (e) { return e.x.c; }); }
   function sum(items) {
@@ -392,7 +395,7 @@
     var pick = b
       ? '<span class="pick got">Bought ' + esc(when(b.d)) + ' · ' + esc(b.paid == null ? 'see record' : money(b.paid, true)) + '</span>'
       : buyable(x)
-      ? '<label class="pick"><input type="checkbox" data-k="' + esc(x.c) + '"' + (picked[x.c] ? ' checked' : '') + '>' + price + '</label>'
+      ? '<label class="pick"><input type="checkbox" disabled data-k="' + esc(x.c) + '"' + (picked[x.c] ? ' checked' : '') + '>' + price + '</label>'
       : '<span class="pick off">' + price + '</span>';
     return '<article class="card' + (b ? ' got' : picked[x.c] ? ' on' : '') + '" data-k="' + esc(x.c) + '">' + ph +
       '<div class="body">' +
@@ -448,7 +451,7 @@
       var k = c.getAttribute('data-k');
       c.classList.toggle('on', !!picked[k] && !c.classList.contains('got'));
       var box = c.querySelector('input');
-      if (box) box.checked = !!picked[k];
+      if (box) { box.checked = !!picked[k]; box.disabled = !ready; }
     });
 
     document.getElementById('buyrows').innerHTML = ALL.filter(function (e) { return picked[e.x.c]; }).map(function (e) {
@@ -462,8 +465,12 @@
     document.getElementById('buytotal').textContent = tally(all);
     document.getElementById('buylabel').textContent = 'Total, ' + all.n + (all.n === 1 ? ' item' : ' items');
     var spend = spent(ALL.map(function (e) { return e.x; }));
-    document.getElementById('tally').innerHTML = esc(tally(all)) + ' <span>' + all.n + (all.n === 1 ? ' item' : ' items') + ' ticked' +
-      (spend.n ? ' · ' + esc(money(spend.t, true)) + ' bought' : '') + '</span>';
+    document.getElementById('tally').innerHTML = problem
+      ? '<span class="msg warn">' + esc(problem) + '</span>'
+      : !ready
+      ? '<span class="msg">Loading the shared list…</span>'
+      : esc(tally(all)) + ' <span>' + all.n + (all.n === 1 ? ' item' : ' items') + ' ticked' +
+        (spend.n ? ' · ' + esc(money(spend.t, true)) + ' bought' : '') + '</span>';
 
     var gotRows = ALL.filter(function (e) { return got(e.x); }).sort(function (a, b) { var p = got(a.x).d, q = got(b.x).d; return p < q ? -1 : p > q ? 1 : 0; });
     document.getElementById('bought').hidden = !gotRows.length;
@@ -478,21 +485,54 @@
     }).join('');
     document.getElementById('gotlabel').textContent = 'Spent, ' + spend.n + (spend.n === 1 ? ' item' : ' items') + (spend.other.length ? ' (plus ' + spend.other.length + ' not in dollars)' : '');
     document.getElementById('gottotal').textContent = money(spend.t, true);
+  }
 
-    var list = pickedCodes().join('.');
-    try { localStorage.setItem(STORE, list); } catch (e) {}
+  /* ---- the shared list --------------------------------------------------- */
+
+  function call(opts) {
+    return fetch(PICKS, Object.assign({ cache: 'no-store' }, opts)).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (b) {
+        if (!r.ok || !Array.isArray(b.codes)) throw new Error(b.error || 'the list answered ' + r.status);
+        return b.codes;
+      });
+    });
+  }
+  function load() {
+    if (busy) return;
+    call().then(function (codes) {
+      if (busy) return;
+      take(codes); ready = true; problem = ''; refresh();
+    }, function (err) {
+      ready = false;
+      problem = 'Couldn’t reach the shared list (' + err.message + '). Ticks are locked until it’s back; reload to try again.';
+      refresh();
+    });
   }
 
   document.getElementById('sections').addEventListener('change', function (ev) {
     var k = ev.target.getAttribute && ev.target.getAttribute('data-k');
-    if (!k) return;
-    if (ev.target.checked) picked[k] = 1; else delete picked[k];
+    if (!k || !ready) return;
+    var on = ev.target.checked;
+    if (on) picked[k] = 1; else delete picked[k];
     refresh();
+    busy++;
+    call({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: k, on: on }) })
+      .then(function (codes) { busy--; if (!busy) take(codes); problem = ''; refresh(); },
+        function (err) {
+          busy--;
+          if (on) delete picked[k]; else picked[k] = 1;
+          problem = 'That tick wasn’t saved (' + err.message + '). Try again.';
+          refresh();
+        });
   });
+
+  load();
+  setInterval(function () { if (!document.hidden) load(); }, 15000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
 
   var share = document.getElementById('share');
   share.addEventListener('click', function () {
-    var list = pickedCodes().join('.'), url = location.origin + location.pathname + (list ? '?pick=' + list : '');
+    var url = location.origin + location.pathname;
     function done(t) { share.textContent = t; setTimeout(function () { share.textContent = 'Copy link'; }, 2500); }
     if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { done('Link copied'); }, function () { done('Copy from address bar'); });
     else done('Copy from address bar');
